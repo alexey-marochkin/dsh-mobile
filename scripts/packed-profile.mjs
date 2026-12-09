@@ -5,8 +5,6 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { promisify } from 'node:util'
 import { gunzip } from 'node:zlib'
 
-export const QUESTION_FIXES_PACKAGE = 'dsh-mobile-question-fixes'
-
 /** Run one owned packaging command and await its exit, including on timeout. */
 export async function runPackagingCommand(command, args, cwd, overrides = {}) {
   const environment = { ...process.env, NODE_OPTIONS: '', NODE_PATH: '' }
@@ -92,25 +90,13 @@ function contained(directory, file) {
   return path === '' || (!isAbsolute(path) && path !== '..' && !path.startsWith(`..${sep}`))
 }
 
-/** Require the embedded component and reject workspace or unrelated profile copies. */
+/** Проверяет, что клиент DSH Mobile разрешается внутри установленного пакета. */
 export async function assertProfileComponents(installed) {
-  const manifest = JSON.parse(await readFile(join(installed, 'package.json'), 'utf8'))
-  for (const name of [QUESTION_FIXES_PACKAGE]) {
-    const expected = join(installed, 'packages', 'question-fixes')
-    let root
-    try { root = await realpath(expected) } catch (error) {
-      if (error.code === 'ENOENT') throw new Error(`Packed bundle is missing embedded component ${name}`)
-      throw error
-    }
-    if (!contained(await realpath(installed), root)) {
-      throw new Error(`Packed component ${name} resolves outside the installed bundle: ${root}`)
-    }
-    const companion = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
-    if (companion.name !== name || companion.version !== manifest.version) throw new Error(`Packed component ${name} version does not match the Mobile artifact`)
-    const require = createRequire(join(root, 'package.json'))
-    for (const specifier of [name, `${name}/client`, `${name}/package.json`]) {
-      const file = await realpath(require.resolve(specifier))
-      if (!contained(root, file)) throw new Error(`Packed component ${specifier} resolves outside its installed package: ${file}`)
-    }
+  const root = await realpath(installed)
+  const require = createRequire(join(root, 'package.json'))
+  const client = require.resolve('dsh-mobile/client')
+  if (!contained(root, await realpath(client))) throw new Error('Mobile client outside the installed bundle')
+  if (!(await readFile(client, 'utf8')).includes('dsh-mobile: question cards')) {
+    throw new Error('Packed Mobile client is missing question-card support')
   }
 }

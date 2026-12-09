@@ -1,7 +1,6 @@
 /** Install real tarballs through the live DSH plugin manager and verify the embedded component. */
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
-import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -62,8 +61,6 @@ try {
   const profileManifest = JSON.parse(await readFile(join(profile, 'package.json'), 'utf8'))
   assert.ok(profileManifest.dsh.profile.bundles.includes('dsh-mobile'))
   assert.ok(profileManifest.dependencies['dsh-mobile'])
-  const require = createRequire(join(mobile, 'packages', 'question-fixes', 'package.json'))
-  assert.ok(require.resolve('dsh-mobile-question-fixes').includes('packages'))
   const lockfile = await readFile(join(profile, 'pnpm-lock.yaml'), 'utf8')
   assert.ok(!lockfile.includes('dsh-mobile-question-fixes@'), 'No separate companion installation is required')
   if (installed.application === 'restart-required') {
@@ -72,8 +69,9 @@ try {
     await page.goto(await processOwner.ready(), { waitUntil: 'domcontentloaded' })
   }
   const rows = await rpc('listPlugins', {})
-  const row = rows.find(candidate => candidate.patchId === 'dsh-ui-fixes')
-  assert.ok(row?.entryId, 'The independently toggled question-card component must appear in the live plugin inventory')
+  assert.ok(!rows.some(candidate => candidate.patchId === 'dsh-ui-fixes'))
+  const row = rows.find(candidate => candidate.patchId === 'mobile-access')
+  assert.ok(row?.entryId, 'The Mobile component must appear in the live plugin inventory')
   assert.equal(row.enabled, true)
   for (const enabled of [false, true]) {
     const toggle = await rpc('setPluginEnabled', { id: row.entryId, enabled })

@@ -20,7 +20,7 @@ const dshBin = process.env.DSH_BOOT_SMOKE_BIN
 const injectedFailure = process.argv.includes('--negative-control')
 const blockedRemoteMux = process.argv.includes('--negative-control-mux')
 const filePreview = process.argv.includes('--file-preview')
-const missingCompanion = process.argv.includes('--negative-control-companion')
+const missingQuestionCards = process.argv.includes('--negative-control-question-cards')
 const compressedWebSocket = process.argv.includes('--compressed-websocket')
 const checkDiagnostics = process.argv.includes('--diagnostics')
 const blockedCompatibility = process.argv.includes('--negative-control-compat')
@@ -46,8 +46,8 @@ let rpcSequence = 0
 // which resolves the browse interaction on the same machine.
 const forceBrowse = process.env.DSH_BOOT_SMOKE_FORCE_BROWSE === '1'
 let compatibilityFailureObserved = false
-let companionFailureObserved = false
-const companionFailureMessage = 'Packed bundle is missing embedded component dsh-mobile-question-fixes'
+let questionCardFailureObserved = false
+const questionCardFailureMessage = 'Packed Mobile client is missing question-card support'
 
 /**
  * POST one Gateway unary Remote from a paired page, the way DSH's own
@@ -301,8 +301,8 @@ async function inspectBrowser(baseUrl, logs, directoryRoot) {
     if (!Array.isArray(plan?.entries) || !plan.entries.some(row => row.id === 'dsh-mobile')) {
       throw new Error(`Real DSH boot manifest did not contain dsh-mobile: entries=${sanitized(JSON.stringify(plan?.entries?.map(row => row.id) ?? []))}`)
     }
-    if (!excludedClientModules.includes('dsh-mobile-question-fixes')) {
-      if (!plan.entries.some(row => row.id === 'dsh-mobile-question-fixes')) {
+    if (!excludedClientModules.includes('dsh-mobile')) {
+      if (!plan.entries.some(row => row.id === 'dsh-mobile')) {
         throw new Error(`Bundled question-card component is absent from the boot manifest: ${JSON.stringify(plan.entries.map(row => row.id))}`)
       }
       const componentStyle = phone.locator('style[data-plugin="dsh-mobile-question-fixes"]')
@@ -541,11 +541,11 @@ async function main() {
     let home
     try {
       home = await createMobileProfile(root, {
-        tarball, dshBin, excludedClientModules, compressedWebSocket, missingCompanion,
+        tarball, dshBin, excludedClientModules, compressedWebSocket, missingQuestionCards,
       })
     } catch (error) {
-      companionFailureObserved = missingCompanion && error instanceof Error && error.message === companionFailureMessage
-      if (companionFailureObserved) throw new Error('Deliberately removed companion was rejected before launch')
+      questionCardFailureObserved = missingQuestionCards && error instanceof Error && error.message === questionCardFailureMessage
+      if (questionCardFailureObserved) throw new Error('Deliberately removed question-card effect was rejected before launch')
       throw error
     }
     dsh = launchDsh(root, home, dshBin, forceBrowse ? ['--trusted-host', '198.18.0.1'] : [])
@@ -566,8 +566,8 @@ async function main() {
     try { await removeTemporaryRoot(root) } catch (error) { recordSmokeFailure(failures, error) }
   }
   const marker = blockedCompatibility ? 'Legacy compatibility negative control detected'
-    : missingCompanion ? companionFailureMessage : undefined
-  completeSmoke(failures, marker, blockedCompatibility ? compatibilityFailureObserved : companionFailureObserved)
+    : missingQuestionCards ? questionCardFailureMessage : undefined
+  completeSmoke(failures, marker, blockedCompatibility ? compatibilityFailureObserved : questionCardFailureObserved)
 }
 
 await main()

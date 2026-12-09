@@ -249,15 +249,15 @@ jobs:
       - name: Verify compressed DSH Workspace traffic
         if: matrix.dsh == '0.2.0-rc.2'
         run: npm run smoke:dsh-boot -- --compressed-websocket
-      - name: Reject a packed bundle missing its companion
+      - name: Reject a packed bundle missing integrated question-card support
         if: matrix.dsh == '0.2.0-rc.2'
         shell: bash
         run: |
-          if npm run smoke:dsh-boot -- --negative-control-companion > "$RUNNER_TEMP/companion-negative.log" 2>&1; then
+          if npm run smoke:dsh-boot -- --negative-control-question-cards > "$RUNNER_TEMP/companion-negative.log" 2>&1; then
             cat "$RUNNER_TEMP/companion-negative.log"
             exit 1
           fi
-          node scripts/negative-control.mjs "$RUNNER_TEMP/companion-negative.log" "Packed bundle is missing embedded component dsh-mobile-question-fixes"
+          node scripts/negative-control.mjs "$RUNNER_TEMP/companion-negative.log" "Packed Mobile client is missing question-card support"
       - name: Preserve module settings failure evidence
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

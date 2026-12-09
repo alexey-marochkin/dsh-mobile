@@ -177,7 +177,7 @@
     <string name="back_page_unresponsive">La pagina non risponde. Riprova a tornare indietro.</string>
     <string name="icon_settings">Icona dell\'app</string>
     <string name="icon_settings_saved">Icona aggiornata. Alcuni launcher potrebbero aggiornarsi dopo un attimo.</string>
-    <string name="icon_choice_whale_girl">Mascotte balena DSH (occhiolino)</string>
+    <string name="icon_choice_whale_girl">Developer OS</string>
     <string name="icon_choice_mascot_classic">Mascotte balena DSH (classica)</string>
     <string name="icon_choice_mascot_cheer">Mascotte balena DSH (esultanza)</string>
     <string name="icon_choice_mascot_quiet">Mascotte balena DSH (silenzio)</string>
@@ -187,7 +187,7 @@
     <string name="icon_choice_official_whale_mono">Balena DeepSeek (grigio)</string>
     <string name="icon_choice_official_whale_black">Balena DeepSeek (nero)</string>
     <string name="icon_choice_official_whale_white">Balena DeepSeek (bianco)</string>
-    <string name="icon_short_whale_girl">Mascotte · occhiolino</string>
+    <string name="icon_short_whale_girl">Developer OS</string>
     <string name="icon_short_mascot_classic">Mascotte · classica</string>
     <string name="icon_short_mascot_cheer">Mascotte · esultanza</string>
     <string name="icon_short_mascot_quiet">Mascotte · silenzio</string>

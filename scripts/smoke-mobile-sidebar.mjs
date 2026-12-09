@@ -319,77 +319,18 @@ async function removeDrawerOwnership() {
   })
 }
 
-async function checkDesktopFooter(page) {
-  await page.locator('.dsh-mobile-control__trigger').waitFor({ state: 'visible', timeout: CLIENT_TIMEOUT_MS })
+async function checkDesktopAccessInSettings(page) {
   await page.waitForFunction(() => typeof window.__sidebarFixture?.setFooterMode === 'function')
   await dismissOnboarding(page)
+  assert.equal(await page.locator('.dsh-mobile-control__trigger').count(), 0)
+  await page.getByRole('button', { name: /^(Settings|设置|Настройки|Impostazioni)$/i }).first().click()
+  await page.getByText(/^(Connections|Подключения|连接|Connessioni)$/).first().click()
   const trigger = page.locator('.dsh-mobile-control__trigger')
-  const shared = page.locator('#sidebar-fixture-shared')
-  // The public slot fixture stresses an adjacent full-width root. It does not
-  // run a community plugin's account/Host code or change the shell's layout.
-  record.desktopFooter = []
-  try {
-    for (const colorScheme of ['light', 'dark']) {
-      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
-      for (const mode of ['hidden', 'shared', 'hidden']) {
-        await page.evaluate(mode => window.__sidebarFixture.setFooterMode(mode), mode)
-        await frames(page)
-        const value = await trigger.evaluate(node => {
-          const rect = node.getBoundingClientRect(), label = node.querySelector('.dsh-mobile-control__trigger-label')
-          const outlet = node.closest('[data-slot="sidebar.footer.action"]'), row = outlet.parentElement
-          const bounds = row.getBoundingClientRect(), hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)
-          const amount = document.querySelector('[data-sidebar-fixture-amount]')?.getBoundingClientRect()
-          return { width: rect.width, height: rect.height, left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, rowLeft: bounds.left, rowRight: bounds.right,
-            rowDirection: getComputedStyle(row).flexDirection, hit: hit === node || node.contains(hit),
-            covering: typeof hit?.className === 'string' ? hit.className : hit?.tagName,
-            name: node.getAttribute('aria-label'), title: node.title, labelDisplay: getComputedStyle(label).display,
-            amountRight: amount?.right }
-        })
-        record.desktopFooter.push({ colorScheme, mode, ...value })
-        await page.screenshot({ path: join(evidence, `desktop-footer-${colorScheme}-${mode}.png`) })
-        // The capacity contract has two forms: a 42px label target and a 36x36 icon
-        // target. A hidden label is the icon form, so the old unconditional 42px floor
-        // would fail the moment a narrow row correctly resolved to the icon.
-        assert(value.hit, `Desktop ${mode}: Mobile target was covered ${JSON.stringify(value)}`)
-        assert(value.labelDisplay === 'none' ? value.height === 36 : value.height >= 42,
-          `Desktop ${mode}: Mobile target height disagreed with its form ${JSON.stringify(value)}`)
-        assert.equal(value.name, 'Mobile access'); assert.equal(value.title, 'Mobile access')
-        assert.equal(value.rowDirection, 'row', 'Mobile changed the shared footer orientation')
-        if (mode === 'shared') {
-          assert(value.amountRight <= value.rowRight + 1, `Adjacent amount clipped ${JSON.stringify(value)}`)
-          // Capacity contract v1: two seats keep their 112px labels only while the
-          // row is at least 2*112 + 4 + 16 wide, and every occupant agrees on the
-          // answer without measuring its peer's chosen form.
-          const labelled = value.rowRight - value.rowLeft >= 2 * 112 + 4 + 16
-          assert.equal(value.labelDisplay !== 'none', labelled, `Shared-row form disagreed with the capacity contract ${JSON.stringify(value)}`)
-          assert(labelled ? value.width > 100 : value.width === 36, `Shared-row seat did not resolve to its contract width ${JSON.stringify(value)}`)
-          await shared.click()
-          assert.equal(await page.evaluate(() => window.__sidebarFixture.clicks.at(-1)), 'shared')
-        } else {
-          assert(value.width > 100 && value.labelDisplay !== 'none', 'Lone Mobile action did not restore its full label')
-        }
-        await trigger.click()
-        await page.locator('.dsh-mobile-control__panel').waitFor({ state: 'visible' })
-        await page.locator('.dsh-mobile-control__close').click()
-        await page.locator('.dsh-mobile-control__panel').waitFor({ state: 'hidden' })
-      }
-    }
-    await page.setViewportSize({ width: 1000, height: 800 })
-    await page.waitForFunction(() => document.querySelector('.dsh-mobile-control__trigger')?.classList.contains('is-icon'))
-    const rail = await trigger.evaluate(node => {
-      const rect = node.getBoundingClientRect(), hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)
-      return { width: rect.width, height: rect.height, hit: node === hit || node.contains(hit) }
-    })
-    assert(rail.width === 36 && rail.height === 36 && rail.hit, `Collapsed rail target changed ${JSON.stringify(rail)}`)
-    await trigger.click()
-    await page.locator('.dsh-mobile-control__panel').waitFor({ state: 'visible' })
-    await page.locator('.dsh-mobile-control__close').click()
-    record.desktopFooter.push({ mode: 'rail', ...rail })
-    record.checks.push('Desktop lone/shared/lone footer in light/dark: Mobile and adjacent action hit targets, amount containment, retained public row direction')
-  } finally {
-    await page.evaluate(() => window.__sidebarFixture.setFooterMode('long'))
-    await page.setViewportSize({ width: 1280, height: 900 })
-  }
+  await trigger.click()
+  await page.locator('.dsh-mobile-control__panel').waitFor({ state: 'visible' })
+  await page.locator('.dsh-mobile-control__close').click()
+  await page.keyboard.press('Escape')
+  record.checks.push('Mobile Access opens from desktop settings only')
 }
 
 try {
@@ -408,7 +349,7 @@ try {
   const pairUrl = await openPairing(desktop, launchUrl, dsh.logs)
   console.log('Owned DSH desktop and Mobile Gateway are ready.')
   stage = 'desktop-footer'
-  await checkDesktopFooter(desktop)
+  await checkDesktopAccessInSettings(desktop)
   if (!footerOnly) {
   const workspace = await rpc(desktop, 'workspace/create', { path: workspacePath })
   const sessions = []

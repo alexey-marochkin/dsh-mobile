@@ -20,7 +20,7 @@ async function inspectComposition(layers: PatchOptions[][]): Promise<void> {
   const warn = vi.fn()
   const composed = applyEntryPatches([{ id: 'directory-picker', name: auto }], structuredClone(layers.flat()), warn)
   expect(warn).not.toHaveBeenCalled()
-  const pickerRows = composed.filter(row => row.id !== 'mobile-access' && row.id !== 'dsh-ui-fixes')
+  const pickerRows = composed.filter(row => row.id !== 'mobile-access')
   const ctx = new Context()
   await ctx.plugin(Loader).await()
   const active = new Set<string>()

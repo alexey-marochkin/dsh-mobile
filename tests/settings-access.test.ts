@@ -1,6 +1,6 @@
 import { Children, type ReactElement, type ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { apply, CONTROL_STYLES } from '../src/client.js'
+import { apply } from '../src/client.js'
 
 class FakeElement extends EventTarget {
   readonly children: FakeElement[] = []
@@ -15,6 +15,7 @@ class FakeElement extends EventTarget {
 
   constructor(readonly tagName: string) { super() }
   focus(): void {}
+  closest(): null { return null }
 
   get classList() {
     return {
@@ -88,7 +89,7 @@ function installFooter(locale = 'en-US', hostname = 'localhost') {
   vi.useFakeTimers()
   const document = new FakeDocument()
   document.documentElement.lang = locale
-  const window = Object.assign(new EventTarget(), { setTimeout, clearTimeout, setInterval, clearInterval })
+  const window = Object.assign(new EventTarget(), { matchMedia: () => ({ matches: false }), setTimeout, clearTimeout, setInterval, clearInterval })
   const disconnect = vi.fn()
   const disposeSlot = vi.fn()
   const disposeSettings = vi.fn()
@@ -116,14 +117,21 @@ function installFooter(locale = 'en-US', hostname = 'localhost') {
     slots: {
       inject: injectSlot,
       register(options, component) {
-        if (options.name === 'settings.general.item') {
+        if (options.id === 'dsh-mobile-client-modules') {
           expect(options).toMatchObject({ id: 'dsh-mobile-client-modules', order: 120 })
           const row = component({} as never) as ReactElement<{ scope: string; locale: string }>
           expect(row.props.scope).toBe('computer')
           expect(row.props.locale).toBe(locale.split('-')[0] === 'zh' ? 'zh' : locale.split('-')[0] === 'it' ? 'it' : 'en')
           return disposeSettings
         }
-        expect(options).toMatchObject({ name: 'sidebar.footer.action', id: 'dsh-mobile', order: 40 })
+        if (options.name === 'settings.section.icon') {
+          expect(options.id).toBe('connections')
+          const icon = component({ size: 20 } as never) as ReactElement
+          expect(icon.type).toBe('svg')
+          expect(icon.props).toMatchObject({ width: 20, height: 20, stroke: 'currentColor' })
+          return () => {}
+        }
+        expect(options).toMatchObject({ name: 'settings.section', id: 'connections', order: 40 })
         renderer = wide => component({ wide } as never) as ReactElement<TriggerProps>
         return disposeSlot
       },
@@ -137,7 +145,7 @@ function installFooter(locale = 'en-US', hostname = 'localhost') {
     disposeSettings,
     injectSlot,
     render(wide: boolean): ReactElement<TriggerProps> {
-      if (renderer === undefined) throw new Error('Mobile Access footer was not registered')
+      if (renderer === undefined) throw new Error('Mobile Access settings action was not registered')
       return renderer(wide)
     },
     mount(wide: boolean) {
@@ -152,88 +160,21 @@ function installFooter(locale = 'en-US', hostname = 'localhost') {
   }
 }
 
-function declarations(selector: string): Record<string, string> {
-  const start = CONTROL_STYLES.indexOf(`${selector}{`)
-  expect(start, `missing CSS rule ${selector}`).toBeGreaterThanOrEqual(0)
-  const body = CONTROL_STYLES.slice(start + selector.length + 1, CONTROL_STYLES.indexOf('}', start))
-  return Object.fromEntries(body.split(';').filter(Boolean).map(declaration => {
-    const colon = declaration.indexOf(':')
-    return [declaration.slice(0, colon), declaration.slice(colon + 1)]
-  }))
-}
-
-describe('desktop Mobile Access footer', () => {
-  it('shares the footer row geometry and the compact icon target', () => {
-    expect(declarations('.dsh-mobile-control__trigger')).toMatchObject({
-      'box-sizing': 'border-box',
-      flex: '1 1 auto',
-      gap: 'var(--dsh-sidebar-label-gap,6px)',
-      width: '100%',
-      height: '42px',
-      margin: '4px 2px',
-      padding: '0 calc(var(--dsh-sidebar-row-padding,12px) - var(--dsh-sidebar-paint-inset,3px))',
-      border: '0',
-      'border-inline': 'var(--dsh-sidebar-paint-inset,3px) solid transparent',
-      'background-clip': 'padding-box',
-      'border-radius': 'var(--dsw-radius-md,12px)',
-      'font-family': 'inherit',
-      'font-size': '14px',
-      'line-height': '22px',
-      color: 'var(--dsw-alias-label-primary,#16181d)',
-    })
-    expect(declarations('.dsh-mobile-control__trigger.is-icon')).toMatchObject({
-      flex: '0 0 auto',
-      width: '36px',
-      'min-width': '36px',
-      height: '36px',
-      margin: '4px 2px',
-      padding: '0',
-      gap: '0',
-      'justify-content': 'center',
-      'border-inline': '0',
-      'border-radius': 'var(--dsw-radius-md,12px)',
-    })
-    expect(declarations('.dsh-mobile-control__trigger-icon')).toMatchObject({ width: '16px', height: '16px' })
-    expect(declarations('.dsh-mobile-control__trigger.is-icon>.dsh-mobile-control__trigger-icon')).toEqual({ width: '18px', height: '18px' })
-  })
-
-  it('uses theme tokens for hover, pressed, expanded, and visible keyboard focus', () => {
-    expect(declarations('.dsh-mobile-control__trigger:hover')['background-color']).toBe('var(--dsw-alias-interactive-bg-hover,#f1f3f6)')
-    expect(declarations('.dsh-mobile-control__trigger:active,.dsh-mobile-control__trigger[aria-expanded="true"]')['background-color']).toBe('var(--dsw-alias-interactive-bg-active,#e8ebf0)')
-    // Scoped above `.dsh-mobile-control button:focus-visible`, which is more specific.
-    expect(declarations('.dsh-mobile-control .dsh-mobile-control__trigger:focus-visible')).toEqual({
-      outline: '2px solid var(--dsw-alias-state-business-primary,currentColor)',
-      'outline-offset': '-2px',
-    })
-    expect(CONTROL_STYLES).not.toContain('.dsh-mobile-control__trigger-icon::after')
-  })
-
-  it('lets a shared row size the label form by its own text instead of a fixed 44px', () => {
-    expect(declarations('.dsh-mobile-control__trigger.is-shared')).toEqual({
-      flex: '0 0 auto',
-      width: 'auto',
-      'max-width': '100%',
-    })
-    // The seat counts its peers through the capacity contract; the old
-    // :only-child heuristic made one labelled button and two bare icons.
-    expect(CONTROL_STYLES).not.toContain('.dsh-mobile-control__trigger:not(.is-rail):not(:only-child)')
-    expect(CONTROL_STYLES).not.toContain('.dsh-mobile-control__trigger.is-rail')
-  })
-
+describe('desktop Mobile Access settings', () => {
   it.each([
     ['en-US', 'Mobile access'],
     ['zh-CN', '移动访问'],
     ['it-IT', 'Accesso mobile'],
   ])('keeps a localized accessible name and the same vector icon in both widths for %s', (locale, label) => {
     const footer = installFooter(locale)
-    expect(footer.injectSlot.mock.calls.map(([name]) => name)).toEqual(['settings.general.item', 'sidebar.footer.action'])
-    expect(footer.injectSlot).toHaveBeenNthCalledWith(2, 'sidebar.footer.action', expect.any(Function))
+    expect(footer.injectSlot.mock.calls.map(([name]) => name)).toEqual(['settings.general.item', 'settings.section', 'settings.section.icon'])
+    expect(footer.injectSlot).toHaveBeenNthCalledWith(2, 'settings.section', expect.any(Function))
     for (const wide of [true, false]) {
       const tree = footer.render(wide)
       const children = Children.toArray(tree.props.children) as ReactElement<{ children?: ReactNode }>[]
       expect(tree.type).toBe('button')
       expect(tree.props).toMatchObject({ 'aria-label': label, title: label, type: 'button', 'aria-expanded': false })
-      expect(tree.props.className.includes('is-icon')).toBe(!wide)
+      expect(tree.props.className).toBe('dsh-mobile-control__trigger')
       expect(children[0]?.type).toBe('svg')
       expect(children[0]?.props).toMatchObject({
         'aria-hidden': true,
@@ -251,7 +192,7 @@ describe('desktop Mobile Access footer', () => {
     }
   })
 
-  it('keeps expanded state in sync when the open panel trigger is remounted as a rail', () => {
+  it('keeps expanded state in sync when the open panel trigger is remounted', () => {
     const footer = installFooter()
     const wide = footer.mount(true)
     const panel = footer.document.querySelector('.dsh-mobile-control__panel')
@@ -280,10 +221,10 @@ describe('desktop Mobile Access footer', () => {
     expect(rail.button.getAttribute('aria-expanded')).toBe('false')
   })
 
-  it('registers the desktop footer on a private LAN address', () => {
+  it('registers the desktop settings action on a private LAN address', () => {
     const footer = installFooter('zh-CN', '192.168.50.23')
-    expect(footer.injectSlot.mock.calls.map(([name]) => name)).toEqual(['settings.general.item', 'sidebar.footer.action'])
-    expect(footer.injectSlot).toHaveBeenNthCalledWith(2, 'sidebar.footer.action', expect.any(Function))
+    expect(footer.injectSlot.mock.calls.map(([name]) => name)).toEqual(['settings.general.item', 'settings.section', 'settings.section.icon'])
+    expect(footer.injectSlot).toHaveBeenNthCalledWith(2, 'settings.section', expect.any(Function))
     expect(footer.render(true).props).toMatchObject({ 'aria-label': '移动访问', title: '移动访问' })
   })
 
@@ -301,9 +242,8 @@ describe('desktop Mobile Access footer', () => {
     expect(remove).toBeDefined()
     remove?.()
     expect(footer.document.querySelector('.dsh-mobile-control__panel')).toBeNull()
-    expect(footer.document.head.children).toHaveLength(0)
     expect(footer.disposeSlot).toHaveBeenCalledOnce()
     expect(footer.disposeSettings).toHaveBeenCalledOnce()
-    expect(footer.disconnect).toHaveBeenCalledOnce()
+
   })
 })

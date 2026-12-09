@@ -91,7 +91,7 @@ export async function within(promise, timeoutMs, failure) {
  * `compressedWebSocket` is kept for the existing callers that predate the default.
  */
 export async function createMobileProfile(root, {
-  tarball, dshBin, excludedClientModules = [], compressedWebSocket = false, missingCompanion = false,
+  tarball, dshBin, excludedClientModules = [], compressedWebSocket = false, missingQuestionCards = false,
   extraPatches = [], hostExecution, packageStoreDirectory, packageImportMethod, websocketCompressionPaths,
 }) {
   const home = join(root, 'home')
@@ -130,15 +130,16 @@ export async function createMobileProfile(root, {
   await installPackedBundle(tarball, profile, { dshBin })
   const installed = join(profile, 'node_modules', 'dsh-mobile')
   await assertProfileComponents(installed)
-  if (missingCompanion) {
-    const companion = join(installed, 'packages', 'question-fixes')
-    const metadata = await lstat(companion)
-    if (!metadata.isDirectory() || metadata.isSymbolicLink()) throw new Error('Negative-control component is not a real directory')
-    const inside = relative(await realpath(root), await realpath(companion))
+  if (missingQuestionCards) {
+    const clientFile = join(installed, 'lib', 'client.js')
+    const metadata = await lstat(clientFile)
+    if (!metadata.isFile() || metadata.isSymbolicLink()) throw new Error('Negative-control component is not a regular file')
+    const inside = relative(await realpath(root), await realpath(clientFile))
     if (isAbsolute(inside) || inside === '..' || inside.startsWith(`..${sep}`)) {
       throw new Error('Negative-control component is outside the owned temporary profile')
     }
-    await rm(companion, { recursive: true })
+    await rm(clientFile)
+    await writeFile(clientFile, '// negative control\n')
     await assertProfileComponents(installed)
   }
   await runPackagingCommand(process.execPath, [

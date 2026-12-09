@@ -8,7 +8,7 @@ import { chromium } from 'playwright'
 const mobileRoot = process.env.DSH_BOOT_SMOKE_MOBILE_ROOT === undefined
   ? fileURLToPath(new URL('..', import.meta.url)) : resolve(process.env.DSH_BOOT_SMOKE_MOBILE_ROOT)
 const require = createRequire(join(mobileRoot, 'package.json'))
-const client = await readFile(require.resolve('dsh-mobile-question-fixes/client'), 'utf8')
+const client = await readFile(require.resolve('dsh-mobile/client'), 'utf8')
 const longQuestion = 'Please review this detailed deployment question before choosing an answer. '.repeat(45)
 const card = id => `<div data-question-key="question:${id}"><section class="card" id="card-${id}" aria-labelledby="title-${id}">
   <header><h2 id="title-${id}">${longQuestion}</h2><button aria-expanded="true" aria-label="Minimize">−</button></header>
@@ -45,7 +45,7 @@ try {
       await page.route('http://question-fixes.test/**', route => route.fulfill({ contentType: 'text/html', body: fixture(device.hasTouch) }))
       await page.goto('http://question-fixes.test/')
       await page.evaluate(() => {
-        window.__ModuleLoader__ = { load: ({ factory }) => { window.fixes = factory(() => { throw new Error('Unexpected browser dependency') }) } }
+        window.__ModuleLoader__ = { load: ({ factory }) => { window.fixes = factory(() => ({})) } }
         window.keyEvents = []
         window.submits = 0
         document.querySelector('#root').addEventListener('keydown', event => {
@@ -59,7 +59,7 @@ try {
         localStorage.setItem('unrelated-preference', 'keep')
       })
       await page.addScriptTag({ content: client })
-      await page.evaluate(() => { window.disposeFixes = window.fixes.installQuestionFixes() })
+      await page.evaluate(() => { window.fixes.apply({ effect(install, label) { if (label === 'dsh-mobile: question cards') window.disposeFixes = install() } }) })
 
       for (const id of [1, 2]) {
         const result = await page.evaluate(id => {

@@ -178,7 +178,7 @@
     <string name="back_page_unresponsive">Страница не отвечает. Нажмите «Назад» ещё раз.</string>
     <string name="icon_settings">Значок приложения</string>
     <string name="icon_settings_saved">Значок приложения обновлён. На некоторых устройствах он меняется с задержкой.</string>
-    <string name="icon_choice_whale_girl">Кит DSH (подмигивает)</string>
+    <string name="icon_choice_whale_girl">Developer OS</string>
     <string name="icon_choice_mascot_classic">Кит DSH (классический)</string>
     <string name="icon_choice_mascot_cheer">Кит DSH (радуется)</string>
     <string name="icon_choice_mascot_quiet">Кит DSH (спокойный)</string>
@@ -188,7 +188,7 @@
     <string name="icon_choice_official_whale_mono">Кит DeepSeek (серый)</string>
     <string name="icon_choice_official_whale_black">Кит DeepSeek (чёрный)</string>
     <string name="icon_choice_official_whale_white">Кит DeepSeek (белый)</string>
-    <string name="icon_short_whale_girl">Кит · подмигивает</string>
+    <string name="icon_short_whale_girl">Developer OS</string>
     <string name="icon_short_mascot_classic">Кит · классический</string>
     <string name="icon_short_mascot_cheer">Кит · радуется</string>
     <string name="icon_short_mascot_quiet">Кит · спокойный</string>

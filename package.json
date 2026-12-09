@@ -1,13 +1,10 @@
 {
-  "name": "dsh-mobile",
+  "name": "@devos-dsh/dsh-mobile",
   "version": "0.8.14",
   "private": false,
-  "description": "DeepSeek Harness 移动端适配与安全访问插件，支持局域网、远程连接、Android App 和手机浏览器。",
+  "description": "Управляйте DeepSeek Harness с телефона через приложение для Android или мобильный браузер. Подключайтесь к компьютеру по локальной сети или через интернет.",
   "icon": "assets/brand/plugin-icon.png",
   "type": "module",
-  "workspaces": [
-    "packages/question-fixes"
-  ],
   "bin": {
     "dsh-mobile": "lib/cli.js"
   },
@@ -35,9 +32,6 @@
     "bin/dsh-mobile-funnel-win32-x64.exe",
     "bin/dsh-mobile-funnel-linux-x64",
     "bin/dsh-mobile-funnel-linux-arm64",
-    "packages/question-fixes/package.json",
-    "packages/question-fixes/lib/**",
-    "packages/question-fixes/LICENSE",
     "apps/mobile/release.json",
     "apps/mobile/README.md",
     "apps/mobile/README.zh-CN.md",
@@ -165,7 +159,6 @@
     "check:release-tag": "node ./scripts/check-release-version.mjs --tag-env",
     "check:android-release-tag": "node ./scripts/check-release-version.mjs --android-tag-env",
     "check:version": "node ./scripts/check-release-version.mjs",
-    "check:companion-package": "node ./scripts/check-companion-package.mjs",
     "check:attribution": "node ./scripts/check-attribution.mjs",
     "check:docs": "node ./scripts/check-docs.mjs",
     "clean": "node ./scripts/clean.mjs",
@@ -175,23 +168,24 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "prepack": "npm run check:version && npm run check:docs && npm run check:funnel-licenses && npm run build",
-    "verify": "npm run check:version && npm run check:docs && npm run check:companion-package && npm run check:funnel-licenses && npm run check:notices && npm run check:mobile-release && npm run typecheck && npm run test && npm run build && npm pack --dry-run",
+    "verify": "npm run check:version && npm run check:docs && npm run check:funnel-licenses && npm run check:notices && npm run check:mobile-release && npm run typecheck && npm run test && npm run build && npm pack --dry-run",
     "smoke:plugin-portal-layers": "node ./scripts/smoke-plugin-portal-layers.mjs",
     "smoke:opaque-chrome": "node ./scripts/smoke-opaque-chrome.mjs",
     "smoke:rightbar-fullscreen": "node ./scripts/smoke-rightbar-fullscreen.mjs",
     "smoke:path-copy": "node ./scripts/smoke-path-copy.mjs"
   },
   "engines": {
-    "node": "^22.19.0 || >=24.0.0"
+    "node": "^22.19.0 || >=24.0.0",
+    "dsh": ">=0.2.1-0 <0.4.0-0"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/saya-ch/dsh-mobile.git"
+    "url": "git+https://github.com/alexey-marochkin/dsh-mobile.git"
   },
   "bugs": {
-    "url": "https://github.com/saya-ch/dsh-mobile/issues"
+    "url": "https://github.com/alexey-marochkin/dsh-mobile/issues"
   },
-  "homepage": "https://github.com/saya-ch/dsh-mobile#readme",
+  "homepage": "https://devos.aicent.ru/dsh-plugins/dsh-mobile/",
   "publishConfig": {
     "access": "public"
   },

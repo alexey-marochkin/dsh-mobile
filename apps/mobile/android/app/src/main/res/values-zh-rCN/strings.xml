@@ -175,7 +175,7 @@
     <string name="back_page_unresponsive">页面暂未响应，请再试一次返回。</string>
     <string name="icon_settings">应用图标</string>
     <string name="icon_settings_saved">应用图标已更新。部分桌面启动器可能需要片刻刷新。</string>
-    <string name="icon_choice_whale_girl">DSH 鲸鱼娘（眨眼）</string>
+    <string name="icon_choice_whale_girl">Developer OS</string>
     <string name="icon_choice_mascot_classic">DSH 鲸鱼娘（经典）</string>
     <string name="icon_choice_mascot_cheer">DSH 鲸鱼娘（欢呼）</string>
     <string name="icon_choice_mascot_quiet">DSH 鲸鱼娘（安静）</string>
@@ -185,7 +185,7 @@
     <string name="icon_choice_official_whale_mono">DeepSeek 鲸鱼（灰色）</string>
     <string name="icon_choice_official_whale_black">DeepSeek 鲸鱼（黑色）</string>
     <string name="icon_choice_official_whale_white">DeepSeek 鲸鱼（白色）</string>
-    <string name="icon_short_whale_girl">鲸鱼娘 · 眨眼</string>
+    <string name="icon_short_whale_girl">Developer OS</string>
     <string name="icon_short_mascot_classic">鲸鱼娘 · 经典</string>
     <string name="icon_short_mascot_cheer">鲸鱼娘 · 欢呼</string>
     <string name="icon_short_mascot_quiet">鲸鱼娘 · 安静</string>

@@ -293,8 +293,10 @@ async function withControl(browser, name, options, run) {
             let node
             if (metadata.name === 'settings.general.item' && metadata.id === 'dsh-mobile-client-modules') {
               node = render({}); document.querySelector('#fixture-settings').append(node)
-            } else if (metadata.name === 'sidebar.footer.action' && metadata.id === 'dsh-mobile') {
-              node = render({ wide: true }); document.querySelector('#fixture-sidebar').append(node)
+            } else if (metadata.name === 'settings.section' && metadata.id === 'connections') {
+              node = render({}); document.querySelector('#fixture-settings').append(node)
+            } else if (metadata.name === 'settings.section.icon' && metadata.id === 'connections') {
+              return () => {}
             } else throw new Error(`Unexpected control fixture slot: ${metadata.name} ${metadata.id}`)
             return () => { node.remove() }
           },
@@ -304,6 +306,7 @@ async function withControl(browser, name, options, run) {
     })
     await page.addScriptTag({ content: client })
     await page.evaluate(() => { window.mountClient() })
+    assert.equal(await page.locator('#fixture-sidebar .dsh-mobile-control__trigger').count(), 0)
     const consumed = pathname => page.evaluate(path => window.fixtureConsumed.filter(value => value === path).length, pathname)
     const settle = async (pathname, previous) => {
       await waitUntil(() => consumed(pathname), count => count > previous, `${name}: consumed ${pathname}`)
@@ -324,6 +327,13 @@ async function withControl(browser, name, options, run) {
       assert.equal(await page.locator('#fixture-settings .dsh-module-description').textContent(), 'Mobile defaults for this computer. Desktop plugins are unchanged.', `${name}: General settings did not use computer scope`)
     }
     await page.locator('.dsh-mobile-control__trigger').click()
+    const bounds = await page.locator('.dsh-mobile-control__panel').boundingBox()
+    const viewport = page.viewportSize()
+    assert.ok(bounds && viewport)
+    assert.ok(Math.abs(bounds.x + bounds.width / 2 - viewport.width / 2) < 2, 'Panel must be horizontally centered')
+    assert.ok(Math.abs(bounds.y + bounds.height / 2 - viewport.height / 2) < 2, 'Panel must be vertically centered')
+    assert.ok(bounds.width <= 1000 && bounds.x >= 8 && bounds.y >= 8, 'Panel must fit with margins')
+
     const ui = {
       trustedSummary: page.locator('summary').filter({ hasText: /^Additional trusted networks/ }),
       trustedInput: page.getByLabel('Additional source networks', { exact: true }),
@@ -1263,7 +1273,7 @@ try {
       await button.click()
       await settle(recoverPath, before)
       assert.equal(confirmations.length, 1, 'Recovery did not require an explicit confirmation')
-      assert.match(confirmations[0], language === 'zh' ? /不会重新执行|不会重新/u : language === 'it' ? /non verranno ripetute/u : /will not be retried/u)
+      assert.match(confirmations[0], language === 'zh' ? /不会重新执行/u : language === 'it' ? /non verranno ripetute/u : /will not be retried/u)
       assert.equal(count('POST', recoverPath), 1)
       assert.equal(await section.isVisible(), false, 'Successful recovery did not remove the stopped-worker section')
     })

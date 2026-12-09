@@ -1,7 +1,7 @@
 import { realpath } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { pathToFileURL } from 'node:url'
 
 const [dshBin, profileDir, home] = process.argv.slice(2)
 if (dshBin === undefined || profileDir === undefined || home === undefined) {
@@ -29,11 +29,9 @@ try {
   new PluginPackages(context, { resolution })
   const internal = ModuleLoader.fromInternal()
   if (internal === undefined) throw new Error('DSH internal module resolver is unavailable')
-  const specifier = selected.patches.flatMap(patch => patch.insert ?? []).find(row => row.id === 'dsh-ui-fixes')?.name
-  if (typeof specifier !== 'string') throw new Error('Packed Mobile bundle has no question-card component row')
-  const expected = await realpath(join(installed, 'packages', 'question-fixes'))
-  const located = internal.version === 'v2' ? internal.resolveSync(baseUrl, { specifier, attributes: {} }).url : internal.resolveSync(specifier, baseUrl, {}).url
-  if (await realpath(dirname(dirname(fileURLToPath(located)))) !== expected) throw new Error('DSH resolved question-card Host code outside the installed Mobile artifact')
+  const rows = selected.patches.flatMap(patch => patch.insert ?? [])
+  if (rows.length !== 1 || rows[0].id !== 'mobile-access') throw new Error('Expected a single Mobile component')
+  const specifier = rows[0].name
   const node = await internal.import(specifier, baseUrl, {})
   if (typeof node.apply !== 'function') throw new Error('Packed question-card component has no Host apply export')
   context.provide('loader', {
@@ -46,11 +44,11 @@ try {
     },
   })
   const registry = new ClientModuleRegistry(context)
-  const clientPath = registry.clientPath('dsh-mobile-question-fixes')
-  if (clientPath === undefined || await realpath(dirname(dirname(clientPath))) !== expected) {
+  const clientPath = registry.clientPath('dsh-mobile')
+  if (clientPath === undefined || await realpath(dirname(dirname(clientPath))) !== installed) {
     throw new Error('DSH client discovery did not select the packed question-card component')
   }
-  if (!registry.graph().entries.some(candidate => candidate.id === 'dsh-mobile-question-fixes')) {
+  if (!registry.graph().entries.some(candidate => candidate.id === 'dsh-mobile')) {
     throw new Error('Packed question-card component is absent from the DSH client graph')
   }
   console.log('Packed question-card component resolves through DSH from the isolated profile')
