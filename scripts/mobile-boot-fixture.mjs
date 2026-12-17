@@ -35,7 +35,7 @@ export async function removeTemporaryRoot(root, prefix = 'dsh-mobile-boot-smoke-
 
 /** Redact launch and pairing credentials from diagnostics. */
 export function sanitized(output) {
-  return output
+  return String(output ?? '<нет данных>')
     .replace(/([?&#](?:token|key)=)[^\s&#]+/giu, '$1<redacted>')
     .slice(-12_000)
 }
@@ -285,7 +285,7 @@ export async function openMobileSettings(phone, { sidebar, activate = button => 
   const drawer = sidebar ?? phone.locator('.dshm-drawer')
   if (sidebar === undefined && await drawer.getAttribute('data-open') !== 'true') await drawer.locator('button[data-dsh-mobile-toggle]').click()
   const direct = drawer.locator('button:has([data-slot="settings.trigger"])')
-  const account = drawer.getByRole('button', { name: /^(?:Account menu|账号菜单)$/u })
+  const account = drawer.getByRole('button', { name: /^(?:Account menu|账号菜单|Меню аккаунта)$/u })
   await direct.or(account).waitFor({ state: 'visible', timeout: CLIENT_TIMEOUT_MS })
   const directCount = await direct.count()
   const accountCount = await account.count()
@@ -300,7 +300,7 @@ export async function openMobileSettings(phone, { sidebar, activate = button => 
   await activate(account, 'launcher')
   const menu = phone.getByRole('menu')
   await menu.waitFor({ state: 'visible', timeout: CLIENT_TIMEOUT_MS })
-  const settings = menu.getByRole('menuitem').filter({ has: phone.getByText(/^(?:Settings|设置)$/u, { exact: true }) })
+  const settings = menu.getByRole('menuitem').filter({ has: phone.getByText(/^(?:Settings|设置|Настройки)$/u, { exact: true }) })
   if (await settings.count() !== 1) throw new Error('Unexpected Mobile account settings action')
   await activate(settings, 'menuitem')
 }
@@ -330,11 +330,11 @@ export async function dismissOnboarding(phone) {
     if (await dialog.count() === 0) return
     const label = await dialog.getAttribute('aria-label')
     const choices = (await dialog.locator('button').allTextContents()).map(value => value.trim())
-    const initialAccount = /^(?:Get started|开始使用)$/u.test(label ?? '')
-      && choices.some(value => /^(?:Add API Key|添加 API Key)$/u.test(value))
-      && choices.some(value => /^(?:Sign in|登录)$/u.test(value))
+    const initialAccount = /^(?:Get started|开始使用|Начать)$/u.test(label ?? '')
+      && choices.some(value => /^(?:Add API Key|添加 API Key|Добавить ключ API)$/u.test(value))
+      && choices.some(value => /^(?:Sign in|登录|Войти)$/u.test(value))
     if (initialAccount) {
-      const close = dialog.getByRole('button', { name: /^(?:Close|关闭)$/u })
+      const close = dialog.getByRole('button', { name: /^(?:Close|关闭|Закрыть)$/u })
       if (await close.count() !== 1) throw new Error('Unexpected initial DSH account close action')
       await close.click()
       await waitForNext(label)
@@ -342,8 +342,8 @@ export async function dismissOnboarding(phone) {
     }
     const apiKeyOnboarding = /^(?:Add an API key to get started|添加一个 API Key 开始使用)$/u.test(label ?? '')
     const skip = apiKeyOnboarding ? choices.findIndex(value => /^(?:Configure later|稍后配置)$/u.test(value)) : -1
-    const previewNotice = /^(?:Internal Testing Notice|Preview Notice|内测声明|预览版说明)$/u.test(label ?? '')
-      && choices.length === 1 && /^(?:Continue|继续)$/u.test(choices[0])
+    const previewNotice = /^(?:Internal Testing Notice|Preview Notice|内测声明|预览版说明|Уведомление о предварительном просмотре)$/u.test(label ?? '')
+      && choices.length === 1 && /^(?:Continue|继续|Продолжить)$/u.test(choices[0])
     const choice = skip >= 0 ? skip : previewNotice ? 0 : -1
     if (choice < 0) throw new Error('Unexpected initial DSH dialog choices')
     await dialog.locator('button').nth(choice).click()

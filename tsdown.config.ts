@@ -93,4 +93,25 @@ export default defineConfig([{
     intro: 'var module = { exports: {} }; var exports = module.exports;',
     footer: 'return module.exports; } });',
   },
+}, {
+  entry: { 'mobile-graph-follower': 'packages/mobile-graph-follower/src/client.ts' },
+  outDir: 'lib',
+  format: ['cjs'],
+  platform: 'browser',
+  target: 'es2022',
+  dts: false,
+  sourcemap: true,
+  clean: false,
+  minify: true,
+  deps: {
+    // Загрузчик DSH уже предоставляет клиент шлюза и zod, не включаем их повторно.
+    neverBundle: ['@deepseek-ai/dsh-api-gateway/client', 'zod'],
+    alwaysBundle: [/^@deepseek-ai\/dsh-(?:client-hmr|typert-protocol|brand|error)(?:\/|$)/u],
+  },
+  outputOptions: {
+    entryFileNames: 'mobile-graph-follower.js',
+    banner: 'window.__ModuleLoader__.load({ id: "@deepseek-ai/dsh-client-hmr", factory: (require) => {',
+    intro: 'var module = { exports: {} }; var exports = module.exports;',
+    footer: 'return module.exports; } });',
+  },
 }, mobileCompatibilityBuild])

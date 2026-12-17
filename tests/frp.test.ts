@@ -71,6 +71,103 @@ function gateway(instanceId = 'a'.repeat(64)): MobileAccessGateway {
   } as unknown as MobileAccessGateway
 }
 
+// Запускаем сохранённый канал без ручного включения, как при загрузке DSH после входа в Windows.
+async function restoredFrp(probeDiscovery: () => Promise<boolean>, startTimeoutMs = 45_000) {
+  const { executable, config } = await fixture()
+  const store = new MemoryControlStore()
+  store.state = { version: 1, enabled: true }
+  const save = vi.spyOn(store, 'save')
+  const children: FakeChild[] = []
+  const probeVhostExposure = vi.fn(async () => false)
+  const controller = new FrpController({
+    store, executable, config, instanceId: 'a'.repeat(64), probeDiscovery, startTimeoutMs, probeVhostExposure,
+    createGateway: async () => gateway(),
+    verifyConfig: async () => undefined,
+    launchClient: () => {
+      const child = new FakeChild()
+      children.push(child)
+      return child as unknown as ChildProcessWithoutNullStreams
+    },
+  })
+  await controller.initialize()
+  return { controller, children, save, probeVhostExposure }
+}
+
+// Последняя строка frpc может прийти по частям и без перевода строки перед завершением процесса.
+function exitWithLoginError(child: FakeChild, detail: string): void {
+  child.stderr.write('login to the server fai')
+  child.stderr.write(`led: ${detail}. With loginFailExit enabled, no additional retries will be attempted`)
+  child.exitCode = 1
+  child.emit('close', 1)
+}
+
+describe('FRP: восстановление после сбоя сети', () => {
+  afterEach(() => { vi.useRealTimers() })
+
+  it('повторяет запуск с увеличением паузы и снова проверяет безопасность и идентичность', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const probe = vi.fn(async () => false)
+    const { controller, children, save, probeVhostExposure } = await restoredFrp(probe)
+    try {
+      const delays = [5_000, 10_000, 20_000, 40_000, 60_000, 60_000]
+      for (const [index, delay] of delays.entries()) {
+        exitWithLoginError(children[index]!, 'dial tcp 127.0.0.1:7000: connectex: connection refused')
+        // waitFor с ненулевым интервалом сам продвигает виртуальные часы при проверке.
+        await vi.waitFor(() => { expect(controller.status().errorCode).toBe('frp_exited') }, { interval: 0 })
+        expect(controller.gateway()).toBeUndefined()
+        if (index === delays.length - 1) probe.mockResolvedValue(true)
+        await vi.advanceTimersByTimeAsync(delay - 1)
+        expect(vi.getTimerCount()).toBe(1)
+        expect(children).toHaveLength(index + 1)
+        await vi.advanceTimersByTimeAsync(1)
+        await vi.waitFor(() => { expect(children).toHaveLength(index + 2) }, { interval: 0 })
+      }
+      await vi.waitFor(() => { expect(controller.status().state).toBe('ready') })
+      expect(probeVhostExposure).toHaveBeenCalledTimes(delays.length + 1)
+      expect(probe).toHaveBeenLastCalledWith({ origin: 'https://dsh.example.com' }, 'a'.repeat(64), expect.any(AbortSignal))
+      // После успеха пауза снова минимальна. Другой шлюз на том же адресе — окончательный отказ.
+      probe.mockRejectedValue(new Error('frp_discovery_mismatch'))
+      children.at(-1)!.emit('close', 1)
+      await vi.waitFor(() => { expect(controller.status().errorCode).toBe('frp_exited') }, { interval: 0 })
+      await vi.advanceTimersByTimeAsync(5_000)
+      await vi.waitFor(() => { expect(controller.status().errorCode).toBe('frp_discovery_mismatch') })
+      expect(save).not.toHaveBeenCalled()
+      expect(vi.getTimerCount()).toBe(0)
+    } finally { await controller.close() }
+  })
+
+  it.each(['отключение', 'сброс', 'закрытие', 'переподключение'])('тайм-аут проверки: %s отменяет ожидающий повтор', async action => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const { controller, children, probeVhostExposure } = await restoredFrp(async () => false, 0)
+    try {
+      await vi.waitFor(() => { expect(controller.status().errorCode).toBe('frp_start_timeout') })
+      expect(vi.getTimerCount()).toBe(1)
+      if (action === 'отключение') await controller.setEnabled(false)
+      if (action === 'сброс') await controller.reset()
+      if (action === 'закрытие') await controller.close()
+      if (action === 'переподключение') {
+        probeVhostExposure.mockResolvedValue(true)
+        await controller.reconnect()
+        expect(controller.status().errorCode).toBe('frp_vhost_publicly_reachable')
+      }
+      expect(vi.getTimerCount()).toBe(0)
+      await vi.advanceTimersByTimeAsync(300_000)
+      expect(children).toHaveLength(1)
+    } finally { await controller.close() }
+  })
+
+  it.each([false, true])('не повторяет вход с отвергнутым токеном (до ошибки ready=%s)', async ready => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const { controller, children } = await restoredFrp(async () => ready)
+    try {
+      if (ready) await vi.waitFor(() => { expect(controller.status().state).toBe('ready') })
+      exitWithLoginError(children[0]!, "token in login doesn't match token from configuration")
+      await vi.waitFor(() => { expect(controller.status().errorCode).toBe('frp_exited') })
+      expect(vi.getTimerCount()).toBe(0)
+    } finally { await controller.close() }
+  })
+})
+
 describe('FRP provider lifecycle', () => {
   it('uses discovery identity rather than log text to become ready', async () => {
     const { executable, config } = await fixture()

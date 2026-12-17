@@ -38,7 +38,8 @@ try {
     internal,
     *entries() {
       yield {
-        options: { name: specifier }, fiber: {}, disabled: false,
+        // Реестр DSH читает контекст активного плагина при синхронизации настроек.
+        options: { name: specifier }, fiber: { ctx: context }, disabled: false,
         parent: { tree: { ctx: { baseUrl } } },
       }
     },

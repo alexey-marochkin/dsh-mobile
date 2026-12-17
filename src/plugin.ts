@@ -161,7 +161,13 @@ interface BrowserAuthenticatedConnection {
   authenticatedUrl?: (baseUrl: string) => string
   requestRejection?: (request: IncomingMessage) => 401 | 403 | undefined
   /** Newer DSH index injections require the authenticated request's opaque Peer. */
-  admit?: (request: IncomingMessage) => { readonly peer: object } | { readonly rejection: 401 | 403 }
+  admit?: (request: IncomingMessage) => { readonly peer: object } | { readonly rejection: 401 | 403 | 503 }
+}
+
+/** Минимальные сведения о пользователе, которого WebServer уже проверил для запроса. */
+interface AdminPeer {
+  readonly principal: { readonly kind: string }
+  readonly signal: AbortSignal
 }
 
 /** Older collectors ignore the optional Peer; newer collectors receive the public admission result. */
@@ -169,28 +175,39 @@ interface DiagnosticIndexCollector {
   collectIndexInjections?: (peer?: object) => readonly { readonly kind: string; readonly text?: string }[]
 }
 
-/**
- * Resolve the DSH launch-token URL the gateway exchanges for its upstream cookie.
- *
- * A layer that disables DSH browser authentication — dsh-lan-access with
- * `noAuth: true` replaces `authenticatedUrl` with one returning the bare origin
- * — produces a URL with no query string, so it cannot carry a launch token. That
- * is a legitimate "this upstream needs no browser auth" signal: report no URL and
- * the gateway proxies without a cookie instead of failing every route with
- * `upstream_unavailable`. A token-bearing URL keeps the existing exchange, and a
- * connection service that is absent or returns a malformed URL keeps failing
- * closed. Only parsing is guarded: a connection service that throws still fails
- * plugin activation loudly rather than silently proxying without authentication.
- */
+// В отложенном обработчике Cordis прямое чтение ctx.connection может выбросить ошибку inject.
+function browserConnection(ctx: Context): BrowserAuthenticatedConnection | undefined {
+  return ctx.reflect === undefined
+    ? (ctx as unknown as { connection?: BrowserAuthenticatedConnection }).connection
+    : ctx.reflect.get('connection') as BrowserAuthenticatedConnection | undefined
+}
+
+// На старом хосте URL без параметров означает отключённую авторизацию. На новом нужен токен самого DSH.
 export function upstreamAuthenticatedUrl(ctx: Context, upstreamOrigin: URL): string | undefined {
-  const connection = (ctx as Context & { readonly connection?: BrowserAuthenticatedConnection }).connection
-  if (typeof connection?.authenticatedUrl !== 'function') return undefined
-  const authenticatedUrl = connection.authenticatedUrl(upstreamOrigin.origin)
-  try {
-    return new URL(authenticatedUrl).search === '' ? undefined : authenticatedUrl
-  } catch {
-    return undefined
+  const connection = browserConnection(ctx)
+  if (typeof connection?.authenticatedUrl === 'function') {
+    const authenticatedUrl = connection.authenticatedUrl(upstreamOrigin.origin)
+    try {
+      return new URL(authenticatedUrl).search === '' ? undefined : authenticatedUrl
+    } catch {
+      return undefined
+    }
   }
+
+  // Запрашиваем адрес именно для локального сервера, а не для внешнего адреса шлюза.
+  const entries: { readonly url?: unknown }[] = []
+  const { webServer } = ctx
+  if (webServer === undefined || typeof ctx.emit !== 'function') return undefined
+  const emit = ctx.emit as unknown as (server: typeof webServer, event: string, baseUrl: string, contributions: typeof entries) => void
+  emit.call(ctx, webServer, 'webserver/entry-url', upstreamOrigin.origin, entries)
+  for (const entry of entries) {
+    if (typeof entry?.url !== 'string') continue
+    const url = URL.parse(entry.url)
+    if (url !== null && url.origin === upstreamOrigin.origin && url.pathname === '/'
+      && url.username === '' && url.password === '' && url.hash === ''
+      && url.searchParams.getAll('token').length === 1 && url.searchParams.get('token')) return entry.url
+  }
+  return undefined
 }
 
 function installedDshVersion(): string {
@@ -567,8 +584,11 @@ export async function apply(ctx: Context, config: PluginConfig): Promise<void> {
   let lanRebindRecoveryRequired = false
   const mobileAccess: MobileAccessService = createMobileAccessService(ctx)
   const baseTemplate = loopbackTemplate(loaded, ctx.webServer.port)
-  const upstreamLoginUrl = upstreamAuthenticatedUrl(ctx, baseTemplate.upstreamOrigin)
-  const adminLogin = upstreamLoginUrl === undefined ? undefined : new URL(upstreamLoginUrl)
+  const connection = browserConnection(ctx)
+  // Провайдер входа может запуститься позднее плагина. Получаем URL при обновлении cookie.
+  const resolveUpstreamLogin = (): string | undefined => upstreamAuthenticatedUrl(ctx, baseTemplate.upstreamOrigin)
+  const upstreamLoginUrl = typeof connection?.authenticatedUrl === 'function' ? resolveUpstreamLogin() : resolveUpstreamLogin
+  const adminLogin = typeof upstreamLoginUrl === 'string' ? new URL(upstreamLoginUrl) : undefined
   const supportsRemoteAdminAuthentication = adminLogin !== undefined
     && adminLogin.origin === baseTemplate.upstreamOrigin.origin && adminLogin.pathname === '/'
     && adminLogin.username === '' && adminLogin.password === '' && adminLogin.hash === ''
@@ -1171,6 +1191,14 @@ export async function apply(ctx: Context, config: PluginConfig): Promise<void> {
       config: frpConfig,
       instanceId: remoteInstanceId,
       createGateway: createFrpGateway,
+      // Не записываем в журнал адреса, реквизиты подключения или вывод frpc.
+      onStatus: ({ state, errorCode }) => {
+        if (state === 'ready') logger.info('frp ready')
+        if (state === 'error' || state === 'unavailable') {
+          const code = errorCode !== undefined && /^frp_[a-z_]{1,64}$/u.test(errorCode) ? errorCode : 'unknown'
+          logger.warn('frp %s: %s', state, code)
+        }
+      },
       /**
        * Hand the start-up self-check the CA the app itself pins.
        *
@@ -1272,9 +1300,9 @@ export async function apply(ctx: Context, config: PluginConfig): Promise<void> {
       restartRequired: loopbackTunnelRestartRequired,
     }
   }
-  const diagnosticsPayload = async (request: IncomingMessage): Promise<Record<string, unknown>> => {
-    const connection = (ctx as Context & { readonly connection?: BrowserAuthenticatedConnection }).connection
-    const admission = connection?.admit?.(request)
+  // WebServer уже подтвердил владельца. Отдельная проверка нужна только для старого API без Peer.
+  const diagnosticsPayload = async (request: IncomingMessage, peer?: AdminPeer): Promise<Record<string, unknown>> => {
+    const admission = peer === undefined ? connection?.admit?.(request) : { peer }
     if (admission !== undefined && 'rejection' in admission) throw new HttpError(admission.rejection, 'authentication_failed')
     const indexCollector: DiagnosticIndexCollector = ctx.webServer
     let indexInjections: readonly { readonly kind: string; readonly text?: string }[] = []
@@ -1339,16 +1367,15 @@ export async function apply(ctx: Context, config: PluginConfig): Promise<void> {
     }, pinnedFrpProbe === undefined ? {} : { remote: pinnedFrpProbe }) as unknown as Record<string, unknown>
   }
 
-  const authenticateDesktopAdmin = (request: IncomingMessage): boolean => {
-    const connection = (ctx as Context & { readonly connection?: BrowserAuthenticatedConnection }).connection
-    return typeof connection?.requestRejection === 'function'
-      && connection.requestRejection(request) === undefined
-  }
-
-  const adminRoute: WebRoute = {
+  const legacyAdminAdmission = typeof connection?.requestRejection === 'function'
+  const adminRoute: WebRoute & { readonly auth: 'required' } = {
     kind: 'prefix',
     path: LOCAL_ADMIN_PREFIX,
-    handler: async (request, response) => {
+    auth: 'required',
+    handler: async (request, response, peer?: AdminPeer) => {
+      const authenticateDesktopAdmin = (): boolean => legacyAdminAdmission
+        ? typeof connection?.requestRejection === 'function' && connection.requestRejection(request) === undefined
+        : peer?.principal?.kind === 'owner' && peer.signal?.aborted === false
       try {
         const target = parseRequestTarget(request.url)
         // The destructive notification-key reset keeps its original loopback-only
@@ -1356,9 +1383,10 @@ export async function apply(ctx: Context, config: PluginConfig): Promise<void> {
         // administration continues to cover every other management route.
         const pushReset = target.decodedPathname === `${LOCAL_ADMIN_PREFIX}/push/reset`
         assertLocalAdminTrust(request, request.method === 'POST', () => (
-          (isLoopbackAddress(request.socket.remoteAddress ?? '') || supportsRemoteAdminAuthentication)
-          && authenticateDesktopAdmin(request)
+          (!legacyAdminAdmission || isLoopbackAddress(request.socket.remoteAddress ?? '') || supportsRemoteAdminAuthentication)
+          && authenticateDesktopAdmin()
         ), pushReset ? [] : baseTemplate.adminAllowedCidrs)
+        if (!legacyAdminAdmission && !authenticateDesktopAdmin()) throw new HttpError(401, 'admin_authentication_required')
         if (adminClosing) throw new HttpError(503, 'unavailable')
         if (target.search !== '') throw new HttpError(400, 'bad_request')
         if (pushReset) {
@@ -1463,7 +1491,7 @@ export async function apply(ctx: Context, config: PluginConfig): Promise<void> {
           return
         }
         if (request.method === 'GET' && target.decodedPathname === `${LOCAL_ADMIN_PREFIX}/diagnostics`) {
-          sendJson(response, 200, await diagnosticsPayload(request), false)
+          sendJson(response, 200, await diagnosticsPayload(request, peer), false)
           return
         }
         if (request.method === 'GET' && target.decodedPathname === `${LOCAL_ADMIN_PREFIX}/release`) {

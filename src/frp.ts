@@ -12,6 +12,8 @@ import type { MobileAccessGateway } from './gateway.js'
 import { settleRemoteResources, terminateRemoteProcess, type RemoteProviderController } from './remote.js'
 
 const START_TIMEOUT_MS = 45_000
+const FIRST_RECONNECT_MS = 5_000
+const MAX_RECONNECT_MS = 60_000
 const DISCOVERY_REQUEST_TIMEOUT_MS = 5_000
 const DISCOVERY_RETRY_MS = 1_000
 const MAX_DISCOVERY_BYTES = 16 * 1024
@@ -37,6 +39,11 @@ const CLIENT_FAILURE_CODES: readonly (readonly [RegExp, string])[] = Object.free
   [/(?:remote )?port (?:\[?[0-9]+\]? )?already (?:used|in use)/iu, 'frp_remote_port_in_use'],
   [/start error:/iu, 'frp_proxy_start_failed'],
 ])
+
+// frpc завершает первый вход с кодом 1 и при сетевой ошибке, и при неверном токене.
+// Для повтора нужен явный сетевой сбой в итоговой строке, а не только код выхода.
+const LOGIN_FAILURE = /login to the server failed: (.*)/iu
+const NETWORK_FAILURE = /^(?:(?:dial|read|write) tcp[46]?\b|context deadline exceeded|i\/o timeout|(?:unexpected )?EOF\b|TLS handshake timeout)/iu
 
 /**
  * Stable error code for a chunk of frpc output, or undefined when it reports no
@@ -339,6 +346,8 @@ export class FrpController implements RemoteProviderController {
   private latest: FrpStatus = publicStatus({ enabled: false, state: 'off' })
   private queue: Promise<void> = Promise.resolve()
   private startupAbort: AbortController | undefined
+  private reconnectTimer: NodeJS.Timeout | undefined
+  private reconnectDelayMs = FIRST_RECONNECT_MS
   private ingressCertificateTimer: NodeJS.Timeout | undefined
 
   constructor(private readonly options: FrpControllerOptions) {
@@ -377,9 +386,13 @@ export class FrpController implements RemoteProviderController {
       if (this.enabled === enabled && (enabled === false || this.child !== undefined)) return
       await this.options.store.save({ version: 1, enabled })
       this.enabled = enabled
-      if (!enabled) await this.stop()
-      if (enabled) await this.start()
-      else this.publish({ enabled: false, state: 'off' })
+      if (enabled) {
+        this.cancelReconnect()
+        await this.start()
+      } else {
+        await this.stop()
+        this.publish({ enabled: false, state: 'off' })
+      }
     })
     return this.status()
   }
@@ -504,8 +517,11 @@ export class FrpController implements RemoteProviderController {
     // specific name or port conflict later on the same line.
     const pending = { stdout: '', stderr: '' }
     let diagnosed = false
+    let retryLogin: boolean | undefined
     const inspectLine = (line: string): void => {
       if (diagnosed) return
+      const failure = LOGIN_FAILURE.exec(line)?.[1]
+      if (failure !== undefined) retryLogin = NETWORK_FAILURE.test(failure)
       const code = frpcDiagnosisCode(line)
       if (code === undefined) return
       diagnosed = true
@@ -527,7 +543,10 @@ export class FrpController implements RemoteProviderController {
       inspectLine(pending.stderr)
       if (generation !== this.generation || this.child !== child) return
       this.child = undefined
-      if (this.enabled && !diagnosed) void this.enqueue(() => this.failGeneration(generation, code === 0 ? 'frp_stopped' : 'frp_exited'))
+      if (this.enabled && !diagnosed) {
+        const retry = code !== 0 && (retryLogin ?? this.latest.state === 'ready')
+        void this.enqueue(() => this.failGeneration(generation, code === 0 ? 'frp_stopped' : 'frp_exited', retry))
+      }
     })
     this.publish({ enabled: true, state: 'connecting', origin: entryOrigin })
     // The probe target is derived from the effective entry *before* the abort
@@ -607,6 +626,7 @@ export class FrpController implements RemoteProviderController {
           await this.enqueue(async () => {
             if (generation !== this.generation || signal.aborted || !this.enabled) return
             this.startupAbort = undefined
+            this.reconnectDelayMs = FIRST_RECONNECT_MS
             this.publish({ enabled: true, state: 'ready', origin: check.publicOrigin })
             this.scheduleIngressCertificateCheck(generation, settings, gateway)
           })
@@ -633,7 +653,7 @@ export class FrpController implements RemoteProviderController {
         signal.addEventListener('abort', finish, { once: true })
       })
     }
-    if (!signal.aborted) await this.enqueue(() => this.failGeneration(generation, 'frp_start_timeout'))
+    if (!signal.aborted) await this.enqueue(() => this.failGeneration(generation, 'frp_start_timeout', true))
   }
 
   private scheduleIngressCertificateCheck(generation: number, settings: FrpSettings, gateway: MobileAccessGateway): void {
@@ -665,14 +685,36 @@ export class FrpController implements RemoteProviderController {
     this.ingressCertificateTimer = timer
   }
 
-  private async failGeneration(generation: number, code: string): Promise<void> {
+  // Закрываем только текущую попытку. При временной ошибке заново проходим все проверки
+  // запуска, не меняя сохранённый переключатель и не оставляя параллельный клиент.
+  private async failGeneration(generation: number, code: string, retry = false): Promise<void> {
     if (generation !== this.generation) return
+    ++this.generation
     await this.stopProcessAndGateway()
-    if (this.enabled) this.publish({ enabled: true, state: 'error', errorCode: code })
+    if (!this.enabled || this.disposed) return
+    this.publish({ enabled: true, state: 'error', errorCode: code })
+    if (!retry) return
+    const timer = setTimeout(() => {
+      void this.enqueue(async () => {
+        if (this.reconnectTimer !== timer || !this.enabled || this.disposed) return
+        this.reconnectTimer = undefined
+        await this.start()
+      })
+    }, this.reconnectDelayMs)
+    this.reconnectTimer = timer.unref()
+    this.reconnectDelayMs = Math.min(this.reconnectDelayMs * 2, MAX_RECONNECT_MS)
+  }
+
+  // Ручное управление каналом отменяет и таймер, и уже поставленный в очередь повтор.
+  private cancelReconnect(): void {
+    clearTimeout(this.reconnectTimer)
+    this.reconnectTimer = undefined
+    this.reconnectDelayMs = FIRST_RECONNECT_MS
   }
 
   private async stop(): Promise<void> {
     ++this.generation
+    this.cancelReconnect()
     await this.stopProcessAndGateway()
   }
 

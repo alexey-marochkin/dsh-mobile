@@ -6,6 +6,8 @@ GitHub's Contributors graph counts commits on the default branch; issue reports 
 
 ## 未发布 / Unreleased
 
+Совместимость шлюза с новым API авторизации и обновлениями графа плагинов: [@chintoleung](https://github.com/chintoleung), [#462](https://github.com/saya-ch/dsh-mobile/pull/462) (`cf325ac`, `3299575`, `3dd196c`). Для локальной сборки доработана проверка владельца при диагностике.
+
 感谢 [@qzyqmzn](https://github.com/qzyqmzn) 在 [#443](https://github.com/saya-ch/dsh-mobile/pull/443) 补齐便携 Windows 客户端（局域网发现、地址跟随、任务完成提醒、同源下载与麦克风），并在 [#445](https://github.com/saya-ch/dsh-mobile/pull/445) 改写面向用户的文档（App 手册、Windows README 与 docs 指南）。两者已合入 main，尚未随任何版本发布。
 
 感谢 [@abworks-dev](https://github.com/abworks-dev) 在 [#452](https://github.com/saya-ch/dsh-mobile/pull/452) 让侧边栏 footer 的座位改用与相邻插件相同的容量契约（42px 标签形态 / 36×36 图标形态），并感谢他此前在 [#440](https://github.com/saya-ch/dsh-mobile/issues/440) 的提案与规范整理。
