@@ -84,7 +84,7 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           version="${GITHUB_REF_NAME#v}"
-          package="release-assets/devos-dsh-dsh-mobile-$version.tgz"
+          package="$GITHUB_WORKSPACE/release-assets/devos-dsh-dsh-mobile-$version.tgz"
           (cd release-assets && sha256sum --check dsh-mobile-plugin.sha256)
           publication="$(node scripts/check-npm-release-integrity.mjs "$package" "$version")"
           if [ "$publication" = "published" ]; then
@@ -98,7 +98,7 @@ jobs:
           GH_TOKEN: ${{ secrets.CATALOG_DISPATCH_TOKEN }}
         run: |
           version="${GITHUB_REF_NAME#v}"
-          package="release-assets/devos-dsh-dsh-mobile-$version.tgz"
+          package="$GITHUB_WORKSPACE/release-assets/devos-dsh-dsh-mobile-$version.tgz"
           for delay in 0 10 15 20 30 30 30 30 30 30 30 30; do
             sleep "$delay"
             publication="$(node scripts/check-npm-release-integrity.mjs "$package" "$version")"
