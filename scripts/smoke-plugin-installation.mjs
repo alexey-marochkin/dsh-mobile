@@ -27,6 +27,7 @@ try {
   await writeFile(join(profile, 'pnpm-workspace.yaml'), `packages:\n  - .\nnodeLinker: ${linker}\nautoInstallPeers: false\n${privateStore}`)
   const tarball = process.env.DSH_BOOT_SMOKE_MOBILE_TARBALL ?? await packBundle(source, root)
   const manifest = await packedManifest(tarball)
+  assert.equal(manifest.name, '@devos-dsh/dsh-mobile')
   assert.equal(manifest.dependencies?.['dsh-mobile-question-fixes'], undefined)
   assert.equal(manifest.bundledDependencies, undefined)
   if (registryInstallation) registry = await tarballRegistry(tarball)
@@ -36,6 +37,8 @@ try {
     assert.equal(previousManifest.name, 'dsh-mobile')
     assert.notEqual(previousManifest.version, manifest.version)
     await runPackagingCommand(process.execPath, [dshBin, 'plugin', '--profile', 'web', 'add', resolve(previous), '--ignore-scripts'], profile, { DSH_HOME: home, DSH_TELEMETRY_DISABLED: '1' })
+    // У старого пакета тот же mobile-access: в тестовом профиле сначала снимаем его, не трогая данные.
+    await runPackagingCommand(process.execPath, [dshBin, 'plugin', '--profile', 'web', 'remove', previousManifest.name], profile, { DSH_HOME: home, DSH_TELEMETRY_DISABLED: '1' })
   }
   processOwner = launchDsh(root, home, dshBin)
   browser = await chromium.launch({ headless: true })
@@ -47,20 +50,22 @@ try {
     if (!response.ok || body.result?.ok !== true) throw new Error(`Plugin-manager RPC failed: ${JSON.stringify(body)}`)
     return body.result.value
   }, { method, args })
-  const installed = await rpc('installBundle', registryInstallation ? { spec: `dsh-mobile@${manifest.version}`, options: { registry: registry.origin } } : { spec: resolve(tarball) })
+  const installed = await rpc('installBundle', registryInstallation ? { spec: `${manifest.name}@${manifest.version}`, options: { registry: registry.origin } } : { spec: resolve(tarball) })
   assert.equal(installed.packageResult?.exitCode, 0, JSON.stringify(installed))
   if (previous === undefined) assert.equal(installed.application, 'applied', JSON.stringify(installed))
   else assert.ok(['applied', 'restart-required'].includes(installed.application), JSON.stringify(installed))
   assert.equal(installed.error, undefined)
   if (registryInstallation) {
-    assert.ok(registry.requests.includes('/dsh-mobile'))
-    assert.ok(registry.requests.includes(`/dsh-mobile/-/dsh-mobile-${manifest.version}.tgz`))
+    assert.ok(registry.requests.includes(`/${manifest.name}`))
+    assert.ok(registry.requests.includes(`/${manifest.name}/-/dsh-mobile-${manifest.version}.tgz`))
   }
-  const mobile = join(profile, 'node_modules', 'dsh-mobile')
+  const mobile = join(profile, 'node_modules', manifest.name)
   await assertProfileComponents(mobile)
   const profileManifest = JSON.parse(await readFile(join(profile, 'package.json'), 'utf8'))
-  assert.ok(profileManifest.dsh.profile.bundles.includes('dsh-mobile'))
-  assert.ok(profileManifest.dependencies['dsh-mobile'])
+  assert.ok(profileManifest.dsh.profile.bundles.includes(manifest.name))
+  assert.ok(profileManifest.dependencies[manifest.name])
+  assert.ok(!profileManifest.dsh.profile.bundles.includes('dsh-mobile'))
+  assert.equal(profileManifest.dependencies['dsh-mobile'], undefined)
   const lockfile = await readFile(join(profile, 'pnpm-lock.yaml'), 'utf8')
   assert.ok(!lockfile.includes('dsh-mobile-question-fixes@'), 'No separate companion installation is required')
   if (installed.application === 'restart-required') {
@@ -70,7 +75,9 @@ try {
   }
   const rows = await rpc('listPlugins', {})
   assert.ok(!rows.some(candidate => candidate.patchId === 'dsh-ui-fixes'))
-  const row = rows.find(candidate => candidate.patchId === 'mobile-access')
+  const mobileRows = rows.filter(candidate => candidate.patchId === 'mobile-access')
+  assert.equal(mobileRows.length, 1)
+  const row = mobileRows[0]
   assert.ok(row?.entryId, 'The Mobile component must appear in the live plugin inventory')
   assert.equal(row.enabled, true)
   for (const enabled of [false, true]) {
@@ -80,7 +87,7 @@ try {
     assert.equal(refreshed.enabled, enabled)
   }
   await runPackagingCommand(process.execPath, [fileURLToPath(new URL('./check-packed-profile.mjs', import.meta.url)), dshBin, profile, home], root)
-  console.log(`Live packed plugin ${previous === undefined ? 'installation' : 'upgrade'} passed: ${linker} pnpm, ${registryInstallation ? 'registry spec' : 'local tarball'}, self-contained component, activation, Host/Client discovery and component toggle`)
+  console.log(`Live packed plugin ${previous === undefined ? 'installation' : 'migration'} passed: ${linker} pnpm, ${registryInstallation ? 'registry spec' : 'local tarball'}, self-contained component, activation, Host/Client discovery and component toggle`)
 } finally {
   await browser?.close()
   await processOwner?.close()

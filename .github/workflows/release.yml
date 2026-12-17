@@ -43,8 +43,9 @@ jobs:
       - run: npm run verify
       - name: Pack plugin and release metadata
         run: |
+          test "$(node -p "require('./package.json').name")" = '@devos-dsh/dsh-mobile'
           npm pack
-          sha256sum dsh-mobile-*.tgz > dsh-mobile-plugin.sha256
+          sha256sum "devos-dsh-dsh-mobile-${GITHUB_REF_NAME#v}.tgz" > dsh-mobile-plugin.sha256
           npm sbom --sbom-format cyclonedx > dsh-mobile-npm-sbom.cdx.json
           go version -m bin/dsh-mobile-funnel-win32-x64.exe > dsh-mobile-funnel-go-modules.txt
           go version -m bin/dsh-mobile-funnel-linux-x64 >> dsh-mobile-funnel-go-modules.txt
@@ -54,7 +55,7 @@ jobs:
         with:
           name: plugin-package
           path: |
-            dsh-mobile-*.tgz
+            devos-dsh-dsh-mobile-*.tgz
             dsh-mobile-plugin.sha256
             dsh-mobile-npm-sbom.cdx.json
             dsh-mobile-funnel-go-modules.txt
@@ -82,16 +83,36 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
-          package="$(find "$GITHUB_WORKSPACE/release-assets" -maxdepth 1 -type f -name 'dsh-mobile-*.tgz' -print -quit)"
-          test -n "$package"
           version="${GITHUB_REF_NAME#v}"
+          package="release-assets/devos-dsh-dsh-mobile-$version.tgz"
+          (cd release-assets && sha256sum --check dsh-mobile-plugin.sha256)
           publication="$(node scripts/check-npm-release-integrity.mjs "$package" "$version")"
           if [ "$publication" = "published" ]; then
-            echo "dsh-mobile@$version is already published with matching tarball integrity."
+            echo "@devos-dsh/dsh-mobile@$version is already published with matching tarball integrity."
             exit 0
           fi
           test "$publication" = "unpublished"
           npm publish "$package" --provenance --access public
+      - name: Verify npm and notify DevOS catalog
+        env:
+          GH_TOKEN: ${{ secrets.CATALOG_DISPATCH_TOKEN }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          package="release-assets/devos-dsh-dsh-mobile-$version.tgz"
+          for delay in 0 10 15 20 30 30 30 30 30 30 30 30; do
+            sleep "$delay"
+            publication="$(node scripts/check-npm-release-integrity.mjs "$package" "$version")"
+            if [ "$publication" = published ]; then break; fi
+          done
+          test "$publication" = published
+          if [ -z "$GH_TOKEN" ]; then
+            echo '::warning::Нет CATALOG_DISPATCH_TOKEN, проверьте обновление каталога после плановой сборки.'
+            exit 0
+          fi
+          gh api --method POST repos/alexey-marochkin/devos-dsh-catalog/dispatches \
+            -f event_type=plugin-published -f 'client_payload[package]=@devos-dsh/dsh-mobile' \
+            -f "client_payload[version]=$version" -f "client_payload[repo]=$GITHUB_REPOSITORY" \
+            -f "client_payload[sha]=$GITHUB_SHA"
 
   github-release:
     name: GitHub release
@@ -125,12 +146,15 @@ jobs:
             exit 1
           else
             previous_plugin_tag="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,isDraft,isPrerelease --jq '[.[] | select(.isDraft == false and .isPrerelease == false) | .tagName | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))][0] // empty')"
-            test -n "$previous_plugin_tag"
+            notes_base=()
+            if [ -n "$previous_plugin_tag" ]; then
+              notes_base=(--notes-start-tag "$previous_plugin_tag")
+            fi
             gh release create "$GITHUB_REF_NAME" release-assets/* \
               --repo "$GITHUB_REPOSITORY" \
               --verify-tag \
               --generate-notes \
-              --notes-start-tag "$previous_plugin_tag" \
+              "${notes_base[@]}" \
               --notes "$release_note" \
               --title "$GITHUB_REF_NAME"
           fi

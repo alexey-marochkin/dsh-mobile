@@ -128,7 +128,7 @@ export async function createMobileProfile(root, {
   }, ...extraPatches]) + '\n')
   await writeFile(join(profile, 'pnpm-workspace.yaml'), mobileProfilePnpmConfiguration({ packageStoreDirectory, packageImportMethod }))
   await installPackedBundle(tarball, profile, { dshBin })
-  const installed = join(profile, 'node_modules', 'dsh-mobile')
+  const installed = join(profile, 'node_modules', '@devos-dsh/dsh-mobile')
   await assertProfileComponents(installed)
   if (missingQuestionCards) {
     const clientFile = join(installed, 'lib', 'client.js')

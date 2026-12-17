@@ -45,7 +45,7 @@ try {
   await page.evaluate(() => {
     window.__ModuleLoader__ = { load: ({ id, factory }) => {
       const exports = factory(name => { if (name === 'react') return {}; throw new Error(`Unexpected dependency ${name}`) })
-      if (id === 'dsh-mobile') window.mobileClient = exports
+      if (id === '@devos-dsh/dsh-mobile') window.mobileClient = exports
       else window.mobileLayout = exports
     } }
   })

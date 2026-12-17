@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -19,6 +19,24 @@ async function workflow(name: string): Promise<Workflow> {
 }
 
 describe('independent plugin and Android release workflows', () => {
+  it('выпускает пакет DevOS только по тегу и уведомляет каталог после публикации', async () => {
+    const dir = new URL('../.github/workflows/', import.meta.url)
+    const publishers = []
+    for (const file of await readdir(dir)) {
+      if (!/\.ya?ml$/u.test(file)) continue
+      const source = await readFile(new URL(file, dir), 'utf8')
+      if (/\bnpm publish\b|reusable-publish-plugin\.yml@/u.test(source)) publishers.push(file)
+    }
+    expect(publishers).toEqual(['release.yml'])
+    const release = await workflow('release')
+    expect(release.on.push).toEqual({ tags: ['v*'] })
+    expect(release.jobs.package!.steps.some(step => step.run === 'npm run verify')).toBe(true)
+    const steps = release.jobs.publish!.steps.map(step => step.run ?? '')
+    const publish = steps.findIndex(step => step.includes('npm publish'))
+    expect(publish).toBeGreaterThan(-1)
+    expect(steps.findIndex(step => step.includes('plugin-published'))).toBeGreaterThan(publish)
+  })
+
   it('checks the current rc.1 candidate without dependency overrides or an ignored compatibility failure', async () => {
     const ci = await workflow('ci')
     const boot = ci.jobs['mobile-client-boot']!

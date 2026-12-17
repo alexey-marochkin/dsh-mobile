@@ -17,7 +17,7 @@ await Promise.all([access(dshBin), access(tarball)])
 const runtime = JSON.parse(await readFile(join(dirname(dirname(dshBin)), 'package.json'), 'utf8'))
 assert.equal(runtime.name, '@deepseek-ai/dsh')
 const candidate = await packedManifest(tarball)
-assert.equal(candidate.name, 'dsh-mobile')
+assert.equal(candidate.name, '@devos-dsh/dsh-mobile')
 const prefix = 'dsh-mobile-cpolar-config-smoke-'
 const root = await mkdtemp(join(tmpdir(), prefix))
 let owner
@@ -77,7 +77,7 @@ try {
     tarball, dshBin, packageStoreDirectory: join(root, 'pnpm-store'),
   })
   const profile = join(home, 'profiles', 'web')
-  const installed = join(profile, 'node_modules', 'dsh-mobile')
+  const installed = join(profile, 'node_modules', candidate.name)
   const zh = guideConfig(await readFile(join(installed, 'docs', 'CPOLAR_SUBDOMAIN.md'), 'utf8'))
   const en = guideConfig(await readFile(join(installed, 'docs', 'CPOLAR_SUBDOMAIN.en.md'), 'utf8'))
   assert.equal(zh, en, 'Chinese and English guides must execute the same complete config')

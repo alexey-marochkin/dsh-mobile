@@ -29,7 +29,7 @@ function graph(featureRev = 'feature', modern = false) {
     { id: '@deepseek-ai/dsh-api-gateway', rev: 'gateway', url: '/plugins/gateway.js?rev=gateway', inject: ['@deepseek-ai/dsh-client-connection'] },
     { id: '@deepseek-ai/dsh-api-remotes', rev: 'remotes', url: '/plugins/remotes.js?rev=remotes', inject: ['@deepseek-ai/dsh-api-gateway'] },
     { id: '@deepseek-ai/dsh-client-ui-settings', rev: 'settings', url: '/plugins/settings.js?rev=settings', inject: ['@deepseek-ai/dsh-api-remotes'] },
-    { id: 'dsh-mobile', rev: 'mobile', url: '/plugins/mobile.js?rev=mobile', inject: ['@deepseek-ai/dsh-client-connection', '@deepseek-ai/dsh-client-ui-sidebar'] },
+    { id: '@devos-dsh/dsh-mobile', rev: 'mobile', url: '/plugins/mobile.js?rev=mobile', inject: ['@deepseek-ai/dsh-client-connection', '@deepseek-ai/dsh-client-ui-sidebar'] },
     { id: 'feature', rev: featureRev, url: `/plugins/feature.js?rev=${featureRev}` },
     // Новые версии DSH передают изменения графа по авторизованному каналу Remote.
     ...(modern ? [{ id: HMR_ID, rev: 'hmr', url: '/plugins/hmr.js?rev=hmr', inject: [

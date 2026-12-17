@@ -22,18 +22,18 @@ afterEach(async () => {
   await Promise.all(temporaryDirectories.splice(0).map(directory => rm(directory, { recursive: true, force: true })))
 })
 
-async function profileDirectory(spec: string): Promise<string> {
+async function profileDirectory(spec: string, name = '@devos-dsh/dsh-mobile'): Promise<string> {
   const directory = await mkdtemp(join(tmpdir(), 'dsh-mobile-release-'))
   temporaryDirectories.push(directory)
-  await writeFile(join(directory, 'package.json'), JSON.stringify({ dependencies: { 'dsh-mobile': spec } }))
+  await writeFile(join(directory, 'package.json'), JSON.stringify({ dependencies: { [name]: spec } }))
   return directory
 }
 
 function releaseFetch(version: string, appVersion = bundledApp.version, releaseTag = appVersion === bundledApp.version ? bundledApp.releaseTag : `v${appVersion}`): typeof globalThis.fetch {
   return vi.fn(async input => {
     const url = String(input)
-    if (url === 'https://registry.npmjs.org/dsh-mobile/latest') {
-      return new Response(JSON.stringify({ version }), {
+    if (url === 'https://registry.npmjs.org/@devos-dsh%2Fdsh-mobile/latest') {
+      return new Response(JSON.stringify({ name: '@devos-dsh/dsh-mobile', version }), {
         status: 200,
         headers: { 'content-type': 'application/json' },
       })
@@ -48,10 +48,10 @@ function releaseFetch(version: string, appVersion = bundledApp.version, releaseT
 function notesFetch(version: string): typeof globalThis.fetch {
   return vi.fn(async input => {
     const url = String(input)
-    if (url === 'https://registry.npmjs.org/dsh-mobile/latest') {
-      return new Response(JSON.stringify({ version }), { status: 200, headers: { 'content-type': 'application/json' } })
+    if (url === 'https://registry.npmjs.org/@devos-dsh%2Fdsh-mobile/latest') {
+      return Response.json({ name: '@devos-dsh/dsh-mobile', version })
     }
-    if (url === `https://api.github.com/repos/saya-ch/dsh-mobile/releases/tags/v${version}`) {
+    if (url === `https://api.github.com/repos/alexey-marochkin/dsh-mobile/releases/tags/v${version}`) {
       return new Response(JSON.stringify({ body: '## 0.3.3 updates: fixes things. Restart DSH after installing.' }), {
         status: 200,
         headers: { 'content-type': 'application/json' },
@@ -193,7 +193,7 @@ describe('profile-local release updates', () => {
     const fetcher = notesFetch('0.6.2')
     const manager = new PluginReleaseManager({ profileDirectory: undefined, fetch: fetcher })
     await manager.status()
-    expect(fetcher).toHaveBeenCalledWith('https://api.github.com/repos/saya-ch/dsh-mobile/releases/tags/v0.6.2', expect.any(Object))
+    expect(fetcher).toHaveBeenCalledWith('https://api.github.com/repos/alexey-marochkin/dsh-mobile/releases/tags/v0.6.2', expect.any(Object))
     expect(fetcher).not.toHaveBeenCalledWith('https://api.github.com/repos/saya-ch/dsh-mobile/releases/latest', expect.any(Object))
   })
 
@@ -208,7 +208,7 @@ describe('profile-local release updates', () => {
   ])('rejects invalid remote metadata and keeps the verified bundled App instead of inventing a plugin APK: %j', async payload => {
     const fetcher: typeof globalThis.fetch = vi.fn(async input => {
       if (String(input).includes('raw.githubusercontent.com')) return Response.json(payload)
-      if (String(input).includes('registry.npmjs.org')) return Response.json({ version: '0.6.2' })
+      if (String(input).includes('registry.npmjs.org')) return Response.json({ name: '@devos-dsh/dsh-mobile', version: '0.6.2' })
       return Response.json({ tag_name: 'v0.6.2', draft: false, prerelease: false, assets: [] })
     })
     const manager = new PluginReleaseManager({ profileDirectory: undefined, fetch: fetcher })
@@ -218,7 +218,7 @@ describe('profile-local release updates', () => {
   it.each([404, 503])('keeps the bundled App when the descriptor returns HTTP %s and never looks up a plugin latest APK', async statusCode => {
     const fetcher: typeof globalThis.fetch = vi.fn(async input => {
       if (String(input).includes('raw.githubusercontent.com')) return new Response('', { status: statusCode })
-      if (String(input).includes('registry.npmjs.org')) return Response.json({ version: '0.6.2' })
+      if (String(input).includes('registry.npmjs.org')) return Response.json({ name: '@devos-dsh/dsh-mobile', version: '0.6.2' })
       return new Response('', { status: 404 })
     })
     const manager = new PluginReleaseManager({ profileDirectory: undefined, fetch: fetcher })
@@ -276,11 +276,11 @@ describe('profile-local release updates', () => {
     const dshHome = await mkdtemp(join(tmpdir(), 'dsh-mobile-home-'))
     temporaryDirectories.push(dshHome)
     const desktopProfile = join(dshHome, 'profiles', 'desktop')
-    const moduleDirectory = join(desktopProfile, 'node_modules', 'dsh-mobile', 'lib')
+    const moduleDirectory = join(desktopProfile, 'node_modules', '@devos-dsh', 'dsh-mobile', 'lib')
     await mkdir(moduleDirectory, { recursive: true })
     await writeFile(join(desktopProfile, 'package.json'), JSON.stringify({
-      dependencies: { 'dsh-mobile': '^0.8.5' },
-      dsh: { profile: { bundles: ['dsh-mobile'] } },
+      dependencies: { '@devos-dsh/dsh-mobile': '^0.8.5' },
+      dsh: { profile: { bundles: ['@devos-dsh/dsh-mobile'] } },
     }))
     const ctx = new Context()
     ctx.provide('desktopRuntime', { platform: 'win32' })
@@ -293,11 +293,11 @@ describe('profile-local release updates', () => {
     const dshHome = await mkdtemp(join(tmpdir(), 'dsh-mobile-home-'))
     const externalProfile = await mkdtemp(join(tmpdir(), 'dsh-mobile-external-'))
     temporaryDirectories.push(dshHome, externalProfile)
-    const moduleDirectory = join(externalProfile, 'node_modules', 'dsh-mobile', 'lib')
+    const moduleDirectory = join(externalProfile, 'node_modules', '@devos-dsh', 'dsh-mobile', 'lib')
     await mkdir(moduleDirectory, { recursive: true })
     await writeFile(join(externalProfile, 'package.json'), JSON.stringify({
-      dependencies: { 'dsh-mobile': '^0.8.5' },
-      dsh: { profile: { bundles: ['dsh-mobile'] } },
+      dependencies: { '@devos-dsh/dsh-mobile': '^0.8.5' },
+      dsh: { profile: { bundles: ['@devos-dsh/dsh-mobile'] } },
     }))
     const ctx = new Context()
     ctx.provide('desktopRuntime', { platform: 'win32' })
@@ -347,6 +347,24 @@ describe('profile-local release updates', () => {
     expect(releaseProfileDirectory(ctx, tmpdir(), ['--profile=work'])).toBe(join(tmpdir(), 'profiles', 'work'))
   })
 
+  it('не обновляет исходный пакет вместо форка DevOS', async () => {
+    const directory = await profileDirectory('^0.3.2', 'dsh-mobile')
+    const runUpdate = vi.fn(async () => {})
+    const manager = new PluginReleaseManager({ profileDirectory: directory, installedVersion: '0.3.2', fetch: releaseFetch('0.3.3'), runUpdate })
+    await expect(manager.status()).resolves.toMatchObject({ updateSupported: false, updateAvailable: false })
+    await expect(manager.update()).rejects.toThrow('plugin_update_unsupported')
+    expect(runUpdate).not.toHaveBeenCalled()
+  })
+
+  it('отклоняет ответ npm для другого пакета', async () => {
+    const directory = await profileDirectory('^0.3.2')
+    const fetch = async () => Response.json({ name: 'dsh-mobile', version: '0.3.3' })
+    const manager = new PluginReleaseManager({ profileDirectory: directory, installedVersion: '0.3.2', fetch })
+    const status = await manager.status()
+    expect(status.latestVersion).toBeUndefined()
+    expect(status.updateAvailable).toBe(false)
+  })
+
   it('never offers to overwrite a linked source checkout', async () => {
     const directory = await profileDirectory('link:C:/develop/dsh-mobile')
     const manager = new PluginReleaseManager({
@@ -367,7 +385,7 @@ describe('profile-local release updates', () => {
     const directory = await profileDirectory('^0.3.2')
     const fetcher = vi.fn(async input => {
       if (String(input).includes('registry.npmjs.org')) {
-        return new Response(JSON.stringify({ version: '0.3.3' }), { status: 200 })
+        return Response.json({ name: '@devos-dsh/dsh-mobile', version: '0.3.3' })
       }
       throw new Error('github unavailable')
     }) as unknown as typeof globalThis.fetch
@@ -399,7 +417,7 @@ describe('profile-local release updates', () => {
     await expect(manager.update()).resolves.toEqual({ installedVersion: '0.3.3', restartRequired: true })
     expect(start).toHaveBeenCalledWith({
       command: 'C:\\Windows\\System32\\cmd.exe',
-      args: ['/d', '/s', '/c', 'pnpm.cmd', 'add', 'dsh-mobile@0.3.3'],
+      args: ['/d', '/s', '/c', 'pnpm.cmd', 'add', '@devos-dsh/dsh-mobile@0.3.3'],
       cwd: directory,
       detached: false,
       platform: 'win32',

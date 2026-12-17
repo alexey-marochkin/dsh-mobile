@@ -7,8 +7,10 @@ import { fileURLToPath } from 'node:url'
 import type { Context } from '@deepseek-ai/cordis'
 import { DSH_MOBILE_VERSION } from './version.js'
 
-const PACKAGE_NAME = 'dsh-mobile'
-const NPM_LATEST_URL = 'https://registry.npmjs.org/dsh-mobile/latest'
+const PACKAGE_NAME = '@devos-dsh/dsh-mobile'
+const NPM_LATEST_URL = `https://registry.npmjs.org/${PACKAGE_NAME.replace('/', '%2F')}/latest`
+const PLUGIN_RELEASE_API = 'https://api.github.com/repos/alexey-marochkin/dsh-mobile/releases/tags/'
+// Приложение Android обновляется независимо от npm-пакета DevOS.
 const ANDROID_RELEASE_DESCRIPTOR_URL = 'https://raw.githubusercontent.com/saya-ch/dsh-mobile/main/apps/mobile/release.json'
 const GITHUB_RELEASE_API = 'https://api.github.com/repos/saya-ch/dsh-mobile/releases/tags/'
 const GITHUB_RELEASES_URL = 'https://github.com/saya-ch/dsh-mobile/releases'
@@ -237,8 +239,8 @@ async function fetchNpmVersion(fetcher: typeof globalThis.fetch): Promise<string
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   })
   if (!response.ok) return undefined
-  const payload = await response.json() as { readonly version?: unknown }
-  return typeof payload.version === 'string' && parseSemver(payload.version) !== undefined
+  const payload = await response.json() as { readonly name?: unknown; readonly version?: unknown }
+  return payload.name === PACKAGE_NAME && typeof payload.version === 'string' && parseSemver(payload.version) !== undefined
     ? payload.version
     : undefined
 }
@@ -323,7 +325,7 @@ async function fetchAndroidRelease(fetcher: typeof globalThis.fetch): Promise<An
 
 /** Best-effort body of the selected npm version's GitHub release, trimmed to a bounded size. */
 async function fetchReleaseNotes(fetcher: typeof globalThis.fetch, version: string): Promise<string | undefined> {
-  const response = await fetcher(`${GITHUB_RELEASE_API}${encodeURIComponent(`v${version}`)}`, {
+  const response = await fetcher(`${PLUGIN_RELEASE_API}${encodeURIComponent(`v${version}`)}`, {
     headers: { accept: 'application/vnd.github+json', 'user-agent': 'dsh-mobile-release-check' },
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   })

@@ -48,11 +48,10 @@ jobs:
       - name: Install DSH and pack the Mobile bundle
         run: |
           mkdir -p "$RUNNER_TEMP/plugin-package"
-          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP/plugin-package"
-          mobile_version=$(node -p "require('./package.json').version")
+          mobile_archive=$(npm pack --silent --ignore-scripts --pack-destination "$RUNNER_TEMP/plugin-package")
           npm install --prefix "$RUNNER_TEMP/dsh-runtime" --no-save --package-lock=false "@deepseek-ai/dsh@${{ matrix.dsh }}"
           echo "DSH_BOOT_SMOKE_BIN=$RUNNER_TEMP/dsh-runtime/node_modules/@deepseek-ai/dsh/lib/bin.js" >> "$GITHUB_ENV"
-          echo "DSH_BOOT_SMOKE_MOBILE_TARBALL=$RUNNER_TEMP/plugin-package/dsh-mobile-$mobile_version.tgz" >> "$GITHUB_ENV"
+          echo "DSH_BOOT_SMOKE_MOBILE_TARBALL=$RUNNER_TEMP/plugin-package/$mobile_archive" >> "$GITHUB_ENV"
       - run: npx playwright install --with-deps chromium --only-shell
       - name: Verify passive public Web Push lifecycle contracts
         if: matrix.dsh == '0.2.1-rc.2' || matrix.dsh == '0.2.1-rc.5' || matrix.dsh == '0.2.2-rc.1' || matrix.dsh == '0.2.2-rc.2'
@@ -97,7 +96,7 @@ jobs:
       - name: Verify complete cpolar guide config and reject partial replacement
         if: matrix.dsh == '0.2.0-rc.2' || matrix.dsh == '0.2.1-alpha.2' || matrix.dsh == '0.2.1-alpha.3' || matrix.dsh == '0.2.1-rc.2' || matrix.dsh == '0.2.1-rc.3'
         run: npm run smoke:cpolar-config
-      - name: Verify upgrading the published 0.6.2 bundle
+      - name: Verify migration from the unscoped 0.6.2 bundle
         if: matrix.dsh == '0.2.0-rc.2' || matrix.dsh == '0.2.1-alpha.2' || matrix.dsh == '0.2.1-alpha.3' || matrix.dsh == '0.2.1-rc.2' || matrix.dsh == '0.2.1-rc.3'
         shell: bash
         run: |
@@ -282,11 +281,10 @@ jobs:
       - name: Install DSH 0.2.1-rc.3 and pack the Mobile bundle
         run: |
           mkdir -p "$RUNNER_TEMP/plugin-package"
-          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP/plugin-package"
-          mobile_version=$(node -p "require('./package.json').version")
+          mobile_archive=$(npm pack --silent --ignore-scripts --pack-destination "$RUNNER_TEMP/plugin-package")
           npm install --prefix "$RUNNER_TEMP/dsh-runtime" --no-save --package-lock=false "@deepseek-ai/dsh@0.2.1-rc.3"
           echo "DSH_BOOT_SMOKE_BIN=$RUNNER_TEMP/dsh-runtime/node_modules/@deepseek-ai/dsh/lib/bin.js" >> "$GITHUB_ENV"
-          echo "DSH_BOOT_SMOKE_MOBILE_TARBALL=$RUNNER_TEMP/plugin-package/dsh-mobile-$mobile_version.tgz" >> "$GITHUB_ENV"
+          echo "DSH_BOOT_SMOKE_MOBILE_TARBALL=$RUNNER_TEMP/plugin-package/$mobile_archive" >> "$GITHUB_ENV"
       - run: npx playwright install --with-deps chromium --only-shell
       - name: Verify passive public Web Push lifecycle contracts
         run: npm run smoke:push-contract
@@ -322,11 +320,10 @@ jobs:
         shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/plugin-package"
-          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP/plugin-package"
-          mobile_version=$(node -p "require('./package.json').version")
+          mobile_archive=$(npm pack --silent --ignore-scripts --pack-destination "$RUNNER_TEMP/plugin-package")
           npm install --prefix "$RUNNER_TEMP/dsh-runtime" --no-save --package-lock=false "@deepseek-ai/dsh@0.2.1-rc.2"
           echo "DSH_BOOT_SMOKE_BIN=$RUNNER_TEMP/dsh-runtime/node_modules/@deepseek-ai/dsh/lib/bin.js" >> "$GITHUB_ENV"
-          echo "DSH_BOOT_SMOKE_MOBILE_TARBALL=$RUNNER_TEMP/plugin-package/dsh-mobile-$mobile_version.tgz" >> "$GITHUB_ENV"
+          echo "DSH_BOOT_SMOKE_MOBILE_TARBALL=$RUNNER_TEMP/plugin-package/$mobile_archive" >> "$GITHUB_ENV"
       - name: Verify passive public Web Push lifecycle contracts
         run: npm run smoke:push-contract
       - name: Install browser for guarded push fixture self-tests

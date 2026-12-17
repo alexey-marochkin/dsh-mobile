@@ -2,8 +2,9 @@
 
 Notable changes are recorded here. GitHub Releases provide the downloadable packages and generated commit notes.
 
-## 0.8.14 - Unreleased
+## 0.8.14 - 2026-12-17
 
+- Add the dedicated `mobile-graph-follower` client bundle so live plugin graph updates from the DSH host keep the mobile gateway's projected layout and per-device module exclusions, together with FRP/gateway/plugin refinements and Developer OS `@devos-dsh/dsh-mobile` scoped packaging.
 - Seat the mobile access button in the sidebar footer under the same capacity contract as its neighbours ([#440](https://github.com/saya-ch/dsh-mobile/issues/440)): one 42px label form and one 36x36 icon form, chosen only from the occupant count and the row width, so the row can no longer show one labelled button beside bare icons or reflow as neighbours arrive. Thanks @abworks-dev for [#452](https://github.com/saya-ch/dsh-mobile/pull/452).
 - Renew the native session once more when the first automatic attempt during a disconnect returns `transient`, instead of waiting for a manual retry ([#338](https://github.com/saya-ch/dsh-mobile/issues/338)). The retry stays bounded, single-flight and foreground-only, and does not widen to revoked, expired or auth-only failures. Thanks @NekogamiJam for [#451](https://github.com/saya-ch/dsh-mobile/pull/451).
 - Render assistant text on Android WebViews below Chromium 120. The compatibility bundle now supplies

@@ -94,7 +94,7 @@ function contained(directory, file) {
 export async function assertProfileComponents(installed) {
   const root = await realpath(installed)
   const require = createRequire(join(root, 'package.json'))
-  const client = require.resolve('dsh-mobile/client')
+  const client = require.resolve('@devos-dsh/dsh-mobile/client')
   if (!contained(root, await realpath(client))) throw new Error('Mobile client outside the installed bundle')
   if (!(await readFile(client, 'utf8')).includes('dsh-mobile: question cards')) {
     throw new Error('Packed Mobile client is missing question-card support')

@@ -16,8 +16,9 @@ const { Context } = await import(pathToFileURL(require.resolve('@deepseek-ai/cor
 const { ModuleLoader } = await import(pathToFileURL(require.resolve('@deepseek-ai/cordis-plugin-loader')))
 const { ClientModuleRegistry } = await import(pathToFileURL(require.resolve('@deepseek-ai/dsh-client-modules')))
 const profile = loadProfileDirectory('dsh', profileDir, installation)
-const installed = await realpath(join(profileDir, 'node_modules', 'dsh-mobile'))
-const selected = profile.layers.find(layer => layer.packageName === 'dsh-mobile')
+const packageName = '@devos-dsh/dsh-mobile'
+const installed = await realpath(join(profileDir, 'node_modules', packageName))
+const selected = profile.layers.find(layer => layer.packageName === packageName)
 if (selected === undefined || await realpath(selected.packageDir) !== installed) {
   throw new Error('DSH selected Mobile outside the installed test profile; install the DSH runtime without dsh-mobile')
 }
@@ -45,11 +46,11 @@ try {
     },
   })
   const registry = new ClientModuleRegistry(context)
-  const clientPath = registry.clientPath('dsh-mobile')
+  const clientPath = registry.clientPath(packageName)
   if (clientPath === undefined || await realpath(dirname(dirname(clientPath))) !== installed) {
     throw new Error('DSH client discovery did not select the packed question-card component')
   }
-  if (!registry.graph().entries.some(candidate => candidate.id === 'dsh-mobile')) {
+  if (!registry.graph().entries.some(candidate => candidate.id === packageName)) {
     throw new Error('Packed question-card component is absent from the DSH client graph')
   }
   console.log('Packed question-card component resolves through DSH from the isolated profile')

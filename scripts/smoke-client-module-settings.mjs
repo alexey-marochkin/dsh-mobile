@@ -230,7 +230,7 @@ try {
   assert.equal(JSON.parse(await readFile(join(skinRoot, 'package.json'), 'utf8')).version, skinVersion)
   assert.equal(createHash('sha256').update(await readFile(join(skinRoot, 'lib/client.js'))).digest('hex'), skinSha256,
     'The installed published skin client differs from the reviewed npm artifact')
-  record.pluginVersion = JSON.parse(await readFile(join(profile, 'node_modules/dsh-mobile/package.json'), 'utf8')).version
+  record.pluginVersion = JSON.parse(await readFile(join(profile, 'node_modules/@devos-dsh/dsh-mobile/package.json'), 'utf8')).version
   stage = 'dsh-startup'
   dsh = launchDsh(root, home, dshBin)
   browser = await chromium.launch({ headless: true })
@@ -444,7 +444,7 @@ try {
   await openSettings()
   const reopenedMinimal = await openManager()
   assert.equal(reopenedMinimal.status, 200)
-  for (const id of ['dsh-mobile', '@deepseek-ai/dsh-client-ui-layout', '@deepseek-ai/dsh-client-ui-settings']) {
+  for (const id of ['@devos-dsh/dsh-mobile', '@deepseek-ai/dsh-client-ui-layout', '@deepseek-ai/dsh-client-ui-settings']) {
     assert(reopenedMinimal.body.entries.some(entry => entry.id === id && entry.required), `Missing required mobile surface: ${id}`)
     assert(!reopenedMinimal.body.excludedClientModules.includes(id), `Required mobile surface excluded after reopen: ${id}`)
   }

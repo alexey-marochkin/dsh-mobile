@@ -298,11 +298,11 @@ async function inspectBrowser(baseUrl, logs, directoryRoot) {
     }
     const plan = await phone.evaluate(() => window.__DSH_BOOT__)
     if (injectedFailure && !injected) throw new Error('Negative control did not intercept any DSH client script')
-    if (!Array.isArray(plan?.entries) || !plan.entries.some(row => row.id === 'dsh-mobile')) {
+    if (!Array.isArray(plan?.entries) || !plan.entries.some(row => row.id === '@devos-dsh/dsh-mobile')) {
       throw new Error(`Real DSH boot manifest did not contain dsh-mobile: entries=${sanitized(JSON.stringify(plan?.entries?.map(row => row.id) ?? []))}`)
     }
-    if (!excludedClientModules.includes('dsh-mobile')) {
-      if (!plan.entries.some(row => row.id === 'dsh-mobile')) {
+    if (!excludedClientModules.includes('@devos-dsh/dsh-mobile')) {
+      if (!plan.entries.some(row => row.id === '@devos-dsh/dsh-mobile')) {
         throw new Error(`Bundled question-card component is absent from the boot manifest: ${JSON.stringify(plan.entries.map(row => row.id))}`)
       }
       const componentStyle = phone.locator('style[data-plugin="dsh-mobile-question-fixes"]')

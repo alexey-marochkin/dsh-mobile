@@ -30,7 +30,7 @@
   <a href="#兼容性">兼容性</a> ·
   <a href="docs/README.md">文档</a> ·
   <a href="#贡献者">贡献者</a> ·
-  <a href="https://github.com/saya-ch/dsh-mobile/releases/tag/v0.8.13">更新记录</a> ·
+  <a href="https://github.com/alexey-marochkin/dsh-mobile/releases/tag/v0.8.14">更新记录</a> ·
   <a href="README.en.md">English</a>
 </p>
 
@@ -38,7 +38,7 @@
 >
 > **使用 iPhone 或 iPad？** 可以用 Safari 访问，或[添加到主屏幕作为 Web App（PWA）使用](<#iphone-与-ipad主屏幕-web-apppwa>)，无需下载原生 iOS App。
 >
-> **当前正式版本：0.8.13**。**回环隧道接入**现在可以给隧道指定独立端口，不必迁就网关自身的监听端口（#444）；DSH 重连后移动定制会自动恢复，不再需要手动重试（#338）。插件与 Android App 独立更新；Android App 0.8.2 为当前正式版。[插件更新与下载](https://github.com/saya-ch/dsh-mobile/releases/tag/v0.8.13) · [完整更新记录](CHANGELOG.md)。
+> **当前正式版本：0.8.14**。新增 `mobile-graph-follower` 保持移动端布局与设备排除规则同步，适配侧边栏底部容量约束（#440），自动重试瞬态会话恢复（#338）并兼容 Chromium 120 以下 Android WebView（#450）。插件与 Android App 独立更新；Android App 0.8.2 为当前正式版。[插件更新与下载](https://github.com/alexey-marochkin/dsh-mobile/releases/tag/v0.8.14) · [完整更新记录](CHANGELOG.md)。
 >
 > **版本说明**：自插件 **0.6.2** 起，Android App 与插件改为独立发布（当时 App 仍为 0.6.1）；App 自 0.6.2 起使用独立编号，版本号无需一致；插件升级不代表 App 需要同步升级。App 图标可在设置中更换，不影响版本与配对。[兼容说明](#兼容性)。
 >
