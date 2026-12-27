@@ -19,7 +19,7 @@ function reportMobileApiHealth(ctx) {
   for (const key of ['@devos-dsh/dsh-mobile', 'dsh-mobile']) {
     store[key] = {
       ...(store[key] || {}),
-      host: { version: '0.8.15', ok: missing.length === 0, handles, missing, degraded, checkedAt: Date.now() },
+      host: { version: '0.8.17', ok: missing.length === 0, handles, missing, degraded, checkedAt: Date.now() },
     }
   }
 }

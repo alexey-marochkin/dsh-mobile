@@ -1,6 +1,6 @@
 {
   "name": "@devos-dsh/dsh-mobile",
-  "version": "0.8.15",
+  "version": "0.8.17",
   "private": false,
   "description": "Управляйте DeepSeek Harness с телефона через приложение для Android или мобильный браузер. Подключайтесь к компьютеру по локальной сети или через интернет.",
   "icon": "assets/brand/plugin-icon.png",

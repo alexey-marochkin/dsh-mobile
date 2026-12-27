@@ -2,7 +2,7 @@
 
 Notable changes are recorded here. GitHub Releases provide the downloadable packages and generated commit notes.
 
-## 0.8.15 - 2026-12-27
+## 0.8.17 - 2026-12-27
 
 - Remove the upper `<0.4.0-0` ceiling from `engines.dsh` so `@devos-dsh/dsh-mobile` continues to load seamlessly across DSH `0.4.x` and subsequent releases, and publish runtime Host API handle verification to `__DEVOS_API_HEALTH__`.
 
