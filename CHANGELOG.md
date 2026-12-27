@@ -2,6 +2,10 @@
 
 Notable changes are recorded here. GitHub Releases provide the downloadable packages and generated commit notes.
 
+## 0.8.15 - 2026-12-27
+
+- Remove the upper `<0.4.0-0` ceiling from `engines.dsh` so `@devos-dsh/dsh-mobile` continues to load seamlessly across DSH `0.4.x` and subsequent releases, and publish runtime Host API handle verification to `__DEVOS_API_HEALTH__`.
+
 ## 0.8.14 - 2026-12-17
 
 - Add the dedicated `mobile-graph-follower` client bundle so live plugin graph updates from the DSH host keep the mobile gateway's projected layout and per-device module exclusions, together with FRP/gateway/plugin refinements and Developer OS `@devos-dsh/dsh-mobile` scoped packaging.
